@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Header, Main & 3-Section Footer Test</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #1f2937;
+      background: #f3f4f6;
+    }
+
+    /* Header */
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    header nav {
+      display: flex;
+      gap: 1.25rem;
+    }
+
+    header a {
+      color: #374151;
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    header a:hover {
+      color: #111827;
+    }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    main h1 {
+      margin-bottom: 0.75rem;
+    }
+
+    main p {
+      line-height: 1.6;
+      margin-bottom: 1rem;
+    }
+
+    button {
+      padding: 0.6rem 1rem;
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    #extra-content {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    #extra-content.visible {
+      display: block;
+    }
+
+    /* 3-Section Flexbox Footer */
+    footer {
+      width: 100%;
+      background: #111827;
+      color: #f9fafb;
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .footer-left,
+    .footer-center,
+    .footer-right {
+      min-width: 0;
+    }
+
+    .footer-left {
+      flex: 1;
+      text-align: left;
+    }
+
+    .footer-center {
+      flex: 0 1 auto;
+      text-align: center;
+    }
+
+    .footer-right {
+      flex: 1;
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+    }
+
+    footer a {
+      color: #d1d5db;
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: #ffffff;
+      text-decoration: underline;
+    }
+
+    @media (max-width: 640px) {
+      footer {
+        flex-direction: column;
+        text-align: center;
+      }
+
+      .footer-left,
+      .footer-center,
+      .footer-right {
+        flex: none;
+        text-align: center;
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <strong>MyWebsite</strong>
+    <nav>
+      <a href="#home">Home</a>
+      <a href="#about">About</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Footer Layout Test</h1>
+    <p>
+      When content is short, the footer sits flush at the bottom of the screen.
+      When content grows taller than the viewport, the footer gets pushed down naturally.
+    </p>
+    <button type="button" onclick="document.getElementById('extra-content').classList.toggle('visible')">
+      Toggle Long Content
+    </button>
+
+    <div id="extra-content">
+      <p>Paragraph 1 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 2 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 3 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 4 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 5 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 6 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 7 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 8 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 9 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 10 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 11 — Extra filler text to test scrolling behavior.</p>
+      <p>Paragraph 12 — Extra filler text to test scrolling behavior.</p>
+    </div>
+  </main>
+
+  <footer>
+    <div class="footer-left">
+      <span>&copy; 2026 MyWebsite</span>
+    </div>
+
+    <div class="footer-center">
+      <span>Center Status / Tagline</span>
+    </div>
+
+    <div class="footer-right">
+      <a href="#privacy">Privacy</a>
+      <a href="#terms">Terms</a>
+      <a href="#help">Help</a>
+    </div>
+  </footer>
+
+</body>
+</html>
