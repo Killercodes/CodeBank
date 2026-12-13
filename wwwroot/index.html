@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="style.css">
+  <title>CodeBank</title>
+</head>
+
+<body>
+  <header class="ribbon">
+    <div class="ribbon-left">
+
+      <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+        <symbol xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" id="svgrepo-452210">
+          <path
+            d="M2.58536 17.4132C1.80488 16.6327 1.80488 15.3673 2.58536 14.5868L14.5868 2.58536C15.3673 1.80488 16.6327 1.80488 17.4132 2.58536L29.4146 14.5868C30.1951 15.3673 30.1951 16.6327 29.4146 17.4132L17.4132 29.4146C16.6327 30.1951 15.3673 30.1951 14.5868 29.4146L2.58536 17.4132Z"
+            fill="#EE513B" />
+          <path
+            d="M12.1489 5.06152L10.9336 6.27686L14.0725 9.41577C13.9455 9.68819 13.8746 9.99201 13.8746 10.3124C13.8746 11.222 14.4461 11.9981 15.2496 12.3012V19.9798C14.4461 20.2829 13.8746 21.059 13.8746 21.9686C13.8746 23.1422 14.826 24.0936 15.9996 24.0936C17.1732 24.0936 18.1246 23.1422 18.1246 21.9686C18.1246 21.144 17.6549 20.429 16.9684 20.0768V12.3117L19.9689 15.3122C19.8481 15.5791 19.7809 15.8754 19.7809 16.1874C19.7809 17.361 20.7323 18.3124 21.9059 18.3124C23.0795 18.3124 24.0309 17.361 24.0309 16.1874C24.0309 15.0138 23.0795 14.0624 21.9059 14.0624C21.6778 14.0624 21.4582 14.0983 21.2522 14.1648L18.0297 10.9423C18.0914 10.7433 18.1246 10.5317 18.1246 10.3124C18.1246 9.13878 17.1732 8.18738 15.9996 8.18738C15.7803 8.18738 15.5688 8.22061 15.3697 8.2823L12.1489 5.06152Z"
+            fill="white" />
+        </symbol>
+      </svg>
+      <svg aria-hidden="true">
+        <use href="#svgrepo-452210" />
+      </svg>
+
+      <span class="brand">CodeBank <code id="repoHeading">[local git repositories]</code></span>
+      <span id="godIndicator" class="god-badge">ADMIN MODE</span>
+    </div>
+
+    <div class="bar">
+      <input type="text" id="searchInput" placeholder="Search repositories or descriptions..." style="flex:1; min-width:800px;" />
+      <select id="sortSelect">
+        <option value="updated">Recently Updated</option>
+        <option value="name">Alphabetical</option>
+        <option value="size">Largest Size</option>
+      </select>
+      <button type="button" class="search" id="searchBtn">Search Repo</button> &nbsp;
+      <button type="button" class="primary" id="toggleCreateBtn">Create Bare Repo</button>
+    </div>
+
+    <div class="ribbon-right">
+
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="createBox" class="create-box">
+      <div style="font-weight:600; margin-bottom:0.6rem;">New Repository</div>
+      <div class="bar" style="margin-bottom:0;">
+        <input id="newOwner" placeholder="Owner (e.g. local)" />
+        <input id="newName" placeholder="Repo name (e.g. demo)" />
+        <input id="newBranch" value="master" placeholder="Default branch" style="width:120px;" />
+        <input id="newDesc" placeholder="Description" style="flex:1; min-width:180px;" />
+        <button type="button" class="primary" id="createSubmitBtn">Create</button>
+      </div>
+    </div>
+
+    <!--<div class="bar">
+      <input id="searchInput" placeholder="Search repositories or descriptions..." style="flex:1; min-width:220px;" />
+      <select id="sortSelect">
+        <option value="updated">Recently Updated</option>
+        <option value="name">Alphabetical</option>
+        <option value="size">Largest Size</option>
+      </select>
+      <button type="button" id="searchBtn">Search</button>
+    </div>-->
+
+    <div id="repoList">
+      <span style="width: 100%;height: 100%;margin-top: 100px;">No Repositories Selected</span>
+    </div>
+  </main>
+
+  <footer>
+    <span class="footer-left">CodeBank 2026</span>
+    <span class="linkButton" id="themeBtn">🔆<!--button type="button" id="themeBtn">Dark Theme</button--></span>
+  </footer>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const isGod = params.get("god") === "true";
+    if (isGod) {
+      document.getElementById("godIndicator").classList.add("visible");
+    }
+
+    function applyTheme(theme) {
+      const normalized = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", normalized);
+      try { localStorage.setItem("gh-theme", normalized); } catch (_) { }
+      document.getElementById("themeBtn").textContent =
+        normalized === "dark" ? "Theme: Light" : "Theme: Dark";
+    }
+
+    function getSavedTheme() {
+      try { return localStorage.getItem("gh-theme") || "light"; } catch (_) { return "light"; }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function toggleCreateBox() {
+      const box = document.getElementById("createBox");
+      box.classList.toggle("open");
+      if (box.classList.contains("open")) {
+        document.getElementById("newOwner").focus();
+      }
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': '"',
+        "'": "'"
+      }[c]));
+    }
+
+    async function copyCloneCommand(url, btn) {
+      const cmd = `git clone ${url}`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+      } catch (_) {
+        const area = document.createElement("textarea");
+        area.value = cmd;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+      }
+      const prev = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = prev; }, 1400);
+    }
+
+    function openBrowserPage(owner, name, branch) {
+      const query = new URLSearchParams({ owner, name, branch: branch || "master" });
+      if (isGod) query.set("god", "true");
+      window.location.href = `/repo.html?${query.toString()}`;
+    }
+
+    async function loadRepos() {
+      const q = encodeURIComponent(document.getElementById("searchInput").value);
+      const sort = encodeURIComponent(document.getElementById("sortSelect").value);
+      const res = await fetch(`/api/repos?q=${q}&sort=${sort}`);
+      if (!res.ok) return;
+      const repos = await res.json();
+      const list = document.getElementById("repoList");
+
+      if (!repos.length) {
+        list.innerHTML = '<p class="meta">No repositories found. Click "+ Create New Repo" in the ribbon bar to start.</p>';
+        return;
+      }
+
+      list.innerHTML = repos.map((r) => {
+        const deleteBtn = isGod
+          ? `<button type="button" class="danger delete-repo-btn" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}">❌Delete❌</button>`
+          : "";
+        const cloneCmd = `git clone ${r.httpCloneUrl}`;
+        return `
+          <div class="repo-card">
+            <div style="flex: 1;"> 
+             
+              <div>
+                <strong class="browse-repo-btn" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-branch="${esc(r.defaultBranch)}">${esc(r.relativePath)}</strong>
+                <span class="meta">(${esc(r.defaultBranch)})</span>
+
+                <span class="meta" style="float: right;">
+                  <span class="info"><b>Size:</b> ${(r.sizeBytes / 1024).toFixed(1)} KB</span>
+                </span>
+              
+                </div>
+              <div class="repo-description">${esc(r.description || "No description")}</div>
+              
+
+              <div class="clone-row"> 
+                <code class="clone">${esc(cloneCmd)} <button type="button" class="clone-repo-btn" data-url="${esc(r.httpCloneUrl)}">Clone</button></code>
+              </div>
+
+              <div class="meta">
+                <span class="info">  <b>Created On:</b> ${(r.createdOn.slice(0, 19))} </span>
+                <br>
+                <span class="info">  <b>Modified On:</b> ${(r.lastUpdatedUtc.slice(0, 19))} </span>
+                |
+                <span class="info">  <b>Local Path:</b> ${(r.localClonePath)} </span>
+              </div>
+            </div>
+            <div style="display:flex; gap:0.45rem; align-items:center;">
+              <!--button type="button" class="browse-repo-btn" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" data-branch="${esc(r.defaultBranch)}">Browse Files</button-->
+              ${deleteBtn}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function createRepo() {
+      const payload = {
+        owner: document.getElementById("newOwner").value.trim(),
+        name: document.getElementById("newName").value.trim(),
+        defaultBranch: document.getElementById("newBranch").value.trim() || "master",
+        description: document.getElementById("newDesc").value.trim()
+      };
+      const res = await fetch("/api/repos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to create repository");
+        return;
+      }
+      document.getElementById("newName").value = "";
+      document.getElementById("newDesc").value = "";
+      document.getElementById("createBox").classList.remove("open");
+      await loadRepos();
+    }
+
+    async function deleteRepo(owner, name) {
+      if (!isGod) return;
+      if (!confirm(`Delete ${owner}/${name} from disk?`)) return;
+      const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}?god=true`, {
+        method: "DELETE"
+      });
+      if (!res.ok) {
+        alert("Delete requires ?god=true");
+        return;
+      }
+      await loadRepos();
+    }
+
+    
+
+
+    document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+    document.getElementById("toggleCreateBtn").addEventListener("click", toggleCreateBox);
+    document.getElementById("createSubmitBtn").addEventListener("click", createRepo);
+    document.getElementById("searchBtn").addEventListener("click", loadRepos);
+    document.getElementById("sortSelect").addEventListener("change", loadRepos);
+    document.getElementById("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") loadRepos();
+    });
+
+    document.getElementById("repoList").addEventListener("click", async (e) => {
+      const cloneBtn = e.target.closest(".clone-repo-btn");
+      if (cloneBtn) {
+        await copyCloneCommand(cloneBtn.dataset.url, cloneBtn);
+        return;
+      }
+      const browseBtn = e.target.closest(".browse-repo-btn");
+      if (browseBtn) {
+        openBrowserPage(browseBtn.dataset.owner, browseBtn.dataset.name, browseBtn.dataset.branch);
+        return;
+      }
+      const delBtn = e.target.closest(".delete-repo-btn");
+      if (delBtn) {
+        await deleteRepo(delBtn.dataset.owner, delBtn.dataset.name);
+      }
+    });
+
+    applyTheme(getSavedTheme());
+    loadRepos();
+  </script>
+</body>
+
+</html>
