@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Repository Browser - LocalGitHub</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    /*.bar { 
+        display: flex; gap: 0.5rem; margin-bottom: 0.85rem; flex-wrap: wrap; align-items: center; 
+    }*/
+    /*
+    select, button {
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--btn-border);
+      border-radius: 6px;
+      font-size: 0.9rem;
+      background: var(--btn-bg);
+      color: var(--fg);
+    }
+    */
+    /*button { cursor: pointer; font-weight: 500; }*/
+
+    /*
+    button.primary, button.primary:hover  {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }*/
+
+    /*
+    button:hover {
+      background: var(--bg-hover);
+    }
+    */
+
+    /*.meta { color: var(--fg-muted); font-size: 0.85rem; overflow-wrap: anywhere; }*/
+    .split-layout {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      margin-top: 0.75rem;
+      min-height: 560px;
+      width: 100%;
+    }
+
+    @media (max-width: 800px) {
+      .split-layout {
+        flex-direction: column;
+        gap: 0.75rem;
+        min-height: auto;
+      }
+
+      .splitter {
+        display: none;
+      }
+
+      .tree-panel,
+      .viewer-panel {
+        width: 100% !important;
+        min-width: 0 !important;
+        flex: none !important;
+      }
+    }
+
+    .tree-panel {
+      width: 360px;
+      min-width: 200px;
+      max-width: 75vw;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow: auto;
+    }
+
+    .tree-item {
+      padding: 0.245rem 0.255rem;
+    }
+
+    .splitter {
+      width: 10px;
+      cursor: col-resize;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .splitter::after {
+      content: "";
+      width: 2px;
+      height: 44px;
+      border-radius: 2px;
+      background: var(--border);
+      transition: background 0.15s ease;
+    }
+
+    .splitter:hover::after,
+    .splitter.dragging::after {
+      background: var(--tok-keyword);
+    }
+
+    .viewer-panel {
+      flex: 1 1 auto;
+      min-width: 240px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      border-radius: 8px;
+      padding: 0.75rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .entry {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.6rem;
+      /*padding: 0.45rem 0.55rem;*/
+
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      border-radius: 4px;
+    }
+
+    .entry-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.35;
+      padding: 10px 10px;
+    }
+
+    .entry-type {
+      flex-shrink: 0;
+    }
+
+    .entry:last-child {
+      border-bottom: none;
+    }
+
+    .entry:hover {
+      background: var(--bg-hover);
+    }
+  </style>
+
+</head>
+
+<body>
+  <header class="ribbon">
+    <div class="ribbon-left">
+
+      <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+        <symbol xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" id="svgrepo-452210">
+          <path
+            d="M2.58536 17.4132C1.80488 16.6327 1.80488 15.3673 2.58536 14.5868L14.5868 2.58536C15.3673 1.80488 16.6327 1.80488 17.4132 2.58536L29.4146 14.5868C30.1951 15.3673 30.1951 16.6327 29.4146 17.4132L17.4132 29.4146C16.6327 30.1951 15.3673 30.1951 14.5868 29.4146L2.58536 17.4132Z"
+            fill="#EE513B" />
+          <path
+            d="M12.1489 5.06152L10.9336 6.27686L14.0725 9.41577C13.9455 9.68819 13.8746 9.99201 13.8746 10.3124C13.8746 11.222 14.4461 11.9981 15.2496 12.3012V19.9798C14.4461 20.2829 13.8746 21.059 13.8746 21.9686C13.8746 23.1422 14.826 24.0936 15.9996 24.0936C17.1732 24.0936 18.1246 23.1422 18.1246 21.9686C18.1246 21.144 17.6549 20.429 16.9684 20.0768V12.3117L19.9689 15.3122C19.8481 15.5791 19.7809 15.8754 19.7809 16.1874C19.7809 17.361 20.7323 18.3124 21.9059 18.3124C23.0795 18.3124 24.0309 17.361 24.0309 16.1874C24.0309 15.0138 23.0795 14.0624 21.9059 14.0624C21.6778 14.0624 21.4582 14.0983 21.2522 14.1648L18.0297 10.9423C18.0914 10.7433 18.1246 10.5317 18.1246 10.3124C18.1246 9.13878 17.1732 8.18738 15.9996 8.18738C15.7803 8.18738 15.5688 8.22061 15.3697 8.2823L12.1489 5.06152Z"
+            fill="white" />
+        </symbol>
+      </svg>
+      <svg aria-hidden="true">
+        <use href="#svgrepo-452210" />
+      </svg>
+
+      <span class="brand">CodeBank <code id="repoHeading">Repository</code></span>
+
+    </div>
+
+    <div class="bar">
+      <label for="branchSelect" class="meta" >Branch:</label>
+      <select style="min-width:500px;" id="branchSelect"></select>
+      <label style="margin-left:50px;" for="langSelect" class="meta">Syntax:</label>
+      <select style="min-width:50px;" id="langSelect">
+        <option value="auto">Auto Detect</option>
+        <option value="javascript">JavaScript</option>
+        <option value="python">Python</option>
+        <option value="c">C</option>
+        <option value="cpp">C++</option>
+        <option value="csharp">C#</option>
+        <option value="none">Plain Text</option>
+      </select>
+      <span id="cloneUrlDisplay" style="display:none;" class="meta">Create Pull Request</span>
+      <!--button type="button" style="margin-left:50px;" class="primary" id="backBtn">← All Repositories</button-->
+    </div>
+
+    <div class="ribbon-right">
+      <button type="button" style="display: none;" id="cloneBtn">Pull Request</button>
+      <button type="button" style="display: block;" id="pullBtn">Merge</button>
+      <!--button type="button" id="themeBtn">Dark Theme</button-->
+    </div>
+  </header>
+
+  <main class="container no-width">
+    <!--<div class="bar">
+        <button type="button" class="primary" id="backBtn">← All Repos</button>
+        
+        <label for="branchSelect" class="meta">Branch:</label>
+        <select id="branchSelect"></select>
+        <label for="langSelect" class="meta">Syntax:</label>
+        <select id="langSelect">
+            <option value="auto">Auto Detect</option>
+            <option value="javascript">JavaScript</option>
+            <option value="python">Python</option>
+            <option value="c">C</option>
+            <option value="cpp">C++</option>
+            <option value="csharp">C#</option>
+            <option value="none">Plain Text</option>
+        </select>
+        <span id="cloneUrlDisplay" class="meta"></span>
+    </div>-->
+
+    <button type="button" style="margin-left:50px;" class="search" id="backBtn">← All Repositories</button>
+    <span id="breadcrumb" class="meta" style="margin-bottom:0.5rem;"></span>
+
+    <div class="split-layout" id="splitLayout">
+      <div class="tree-panel" id="treePanel"></div>
+      <div class="splitter" id="splitter" title="Drag to resize panels"></div>
+      <div class="viewer-panel">
+        <div id="fileHeader" class="meta" style="margin-bottom:0.5rem;">Select a file to view its contents</div>
+        <pre id="code" data-lang="javascript"></pre>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span class="footer-left"> CodeBank <span id="repoPath">Time</span></span>
+    <span class="linkButton" id="themeBtn">🔆<!--button type="button" id="themeBtn">Dark Theme</button--></span>
+  </footer>
+
+  <script>
+    const LANGUAGE_KEYWORDS = {
+      javascript: [
+        'let', 'const', 'var', 'function', 'return', 'if', 'else',
+        'for', 'while', 'switch', 'case', 'break', 'continue',
+        'class', 'new', 'import', 'from', 'export', 'async', 'await',
+        'try', 'catch', 'finally', 'true', 'false', 'null', 'undefined'
+      ],
+      python: [
+        'def', 'return', 'if', 'elif', 'else', 'for', 'while', 'break',
+        'continue', 'class', 'import', 'from', 'as', 'pass', 'try',
+        'except', 'finally', 'with', 'lambda', 'yield', 'async', 'await',
+        'True', 'False', 'None', 'and', 'or', 'not', 'in', 'is'
+      ],
+      c: [
+        'auto', 'break', 'case', 'const', 'continue', 'default',
+        'do', 'else', 'enum', 'extern', 'for', 'goto',
+        'if', 'inline', 'register', 'restrict', 'return',
+        'sizeof', 'static', 'struct', 'switch',
+        'typedef', 'union', 'volatile', 'while'
+      ],
+      cpp: [
+        'alignas', 'alignof', 'auto', 'break', 'case', 'catch',
+        'class', 'const', 'constexpr', 'continue', 'default',
+        'delete', 'do', 'else', 'enum', 'explicit', 'export',
+        'extern', 'false', 'for', 'friend', 'goto', 'if',
+        'inline', 'mutable', 'namespace', 'new', 'noexcept',
+        'nullptr', 'operator', 'private', 'protected', 'public', 'return',
+        'sizeof', 'struct', 'switch', 'template', 'this', 'throw',
+        'true', 'try', 'typedef', 'typename', 'union', 'using',
+        'virtual', 'volatile', 'while'
+      ],
+      csharp: [
+        'abstract', 'as', 'base', 'break', 'case', 'catch',
+        'checked', 'class', 'const', 'continue', 'default', 'delegate',
+        'do', 'else', 'enum', 'event', 'explicit', 'extern', 'false',
+        'finally', 'fixed', 'for', 'foreach', 'goto', 'if', 'implicit',
+        'in', 'interface', 'internal', 'is', 'lock', 'namespace', 'new',
+        'null', 'operator', 'out', 'override', 'params', 'private',
+        'protected', 'public', 'readonly', 'ref', 'return', 'sealed',
+        'sizeof', 'stackalloc', 'static', 'struct', 'switch', 'this',
+        'throw', 'true', 'try', 'typeof', 'unchecked', 'unsafe',
+        'using', 'virtual', 'volatile', 'while',
+        `add`, `alias`, `ascending`, `async`, `await`, `descending`, `dynamic`, `from`, `get`, `global`, `group`, `into`,
+        `join`, `let`, `orderby`, `partial`, `remove`, `select`, `set`, `value`,
+        `var`, `when`, `where`, `yield`
+      ]
+    };
+
+    const LANGUAGE_TYPES = {
+      javascript: [
+        'Number', 'String', 'Boolean', 'Object', 'Array', 'Map',
+        'Set', 'WeakMap', 'WeakSet', 'Promise', 'Symbol', 'BigInt',
+        'Error', 'RegExp', 'Date', 'JSON', 'Math'
+      ],
+      python: [
+        'int', 'float', 'str', 'bool', 'list', 'dict', 'tuple',
+        'set', 'frozenset', 'bytes', 'bytearray', 'complex', 'object',
+        'type', 'Exception'
+      ],
+      c: [
+        'void', 'char', 'short', 'int', 'long', 'float', 'double',
+        'signed', 'unsigned', 'size_t', 'ptrdiff_t', 'int8_t',
+        'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t',
+        'uint32_t', 'uint64_t', 'bool', 'FILE'
+      ],
+      cpp: [
+        'void', 'bool', 'char', 'char8_t', 'char16_t', 'char32_t',
+        'wchar_t', 'short', 'int', 'long', 'float', 'double',
+        'signed', 'unsigned', 'size_t', 'ptrdiff_t', 'int8_t',
+        'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t',
+        'uint32_t', 'uint64_t', 'string', 'wstring', 'string_view',
+        'vector', 'array', 'deque', 'list', 'map', 'unordered_map',
+        'set', 'unordered_set', 'pair', 'tuple', 'optional', 'variant',
+        'unique_ptr', 'shared_ptr', 'weak_ptr'
+      ],
+      csharp: [
+        'var', 'void', 'bool', 'byte', 'sbyte', 'char', 'short', 'ushort',
+        'int', 'uint', 'long', 'ulong', 'float', 'double', 'decimal',
+        'string', 'object', 'dynamic', 'nint', 'nuint', 'Task',
+        'ValueTask', 'List', 'Dictionary', 'HashSet', 'IEnumerable',
+        'Span', 'ReadOnlySpan', 'Exception', 'DateTime', 'Guid'
+      ]
+    };
+
+    function escapeHtml(text) {
+      return String(text ?? '')
+        .replace(/&/g, '&')
+        .replace(/</g, '<')
+        .replace(/>/g, '>');
+    }
+
+    function detectLanguageFromPath(filePath) {
+      const lower = String(filePath ?? '').toLowerCase();
+      if (lower.endsWith('.cs') || lower.endsWith('.csx')) return 'csharp';
+      if (lower.endsWith('.py')) return 'python';
+      if (lower.endsWith('.c') || lower.endsWith('.h')) return 'c';
+      if (lower.endsWith('.cpp') || lower.endsWith('.cc') || lower.endsWith('.cxx') || lower.endsWith('.hpp') || lower.endsWith('.hh')) return 'cpp';
+      if (lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs') || lower.endsWith('.ts')) return 'javascript';
+      return 'none';
+    }
+
+    function highlightCodeElement(codeElement, sourceText, explicitLang) {
+      const lang = (explicitLang || codeElement.dataset.lang || 'javascript').toLowerCase();
+      codeElement.dataset.lang = lang;
+
+      if (lang === 'none' || (!LANGUAGE_KEYWORDS[lang] && !LANGUAGE_TYPES[lang])) {
+        codeElement.innerHTML = `<code>${escapeHtml(sourceText)}</code>`;
+        return;
+      }
+
+      const keywordSet = new Set(LANGUAGE_KEYWORDS[lang] || []);
+      const typeSet = new Set(LANGUAGE_TYPES[lang] || []);
+      const tokens = String(sourceText ?? '').split(/(\s+|\b)/);
+
+      const highlighted = tokens.map(function (token) {
+        if (keywordSet.has(token)) {
+          return `<span class="keyword">${escapeHtml(token)}</span>`;
+        }
+        if (typeSet.has(token)) {
+          return `<span class="type">${escapeHtml(token)}</span>`;
+        }
+        if (/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(token)) {
+          return `<span class="identifier">${escapeHtml(token)}</span>`;
+        }
+        if (/^[+\-*/=<>!&|%^~?:]+$/.test(token)) {
+          return `<span class="operator">${escapeHtml(token)}</span>`;
+        }
+        return escapeHtml(token);
+      });
+
+      codeElement.innerHTML = `<code>${highlighted.join('')}</code>`;
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    const owner = params.get("owner") || "";
+    const repoName = params.get("name") || "";
+    const initialBranch = params.get("branch") || "main";
+    const isGod = params.get("god") === "true";
+
+    const cloneUrl = `${window.location.origin}/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}.git`;
+    let currentFilePath = "";
+    let currentFileContent = "";
+
+    function applyTheme(theme) {
+      const normalized = theme === "dark" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", normalized);
+      try { localStorage.setItem("gh-theme", normalized); } catch (_) { }
+      document.getElementById("themeBtn").textContent =
+        normalized === "dark" ? "Theme: Light" : "Theme: Dark";
+    }
+
+    function getSavedTheme() {
+      try { return localStorage.getItem("gh-theme") || "light"; } catch (_) { return "light"; }
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(current === "dark" ? "light" : "dark");
+    }
+
+    function initSplitter() {
+      const layout = document.getElementById("splitLayout");
+      const treePanel = document.getElementById("treePanel");
+      const splitter = document.getElementById("splitter");
+
+      try {
+        const savedWidth = Number(localStorage.getItem("gh-tree-width"));
+        if (savedWidth >= 200) {
+          treePanel.style.width = `${savedWidth}px`;
+        }
+      } catch (_) { }
+
+      let dragging = false;
+
+      splitter.addEventListener("pointerdown", (e) => {
+        if (window.innerWidth <= 800) return;
+        dragging = true;
+        splitter.classList.add("dragging");
+        splitter.setPointerCapture(e.pointerId);
+        document.body.style.cursor = "col-resize";
+      });
+
+      splitter.addEventListener("pointermove", (e) => {
+        if (!dragging) return;
+        const rect = layout.getBoundingClientRect();
+        const maxWidth = Math.max(260, rect.width - 260);
+        const nextWidth = Math.min(maxWidth, Math.max(200, e.clientX - rect.left));
+        treePanel.style.width = `${nextWidth}px`;
+      });
+
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        splitter.classList.remove("dragging");
+        document.body.style.cursor = "";
+        try {
+          localStorage.setItem("gh-tree-width", String(Math.round(treePanel.getBoundingClientRect().width)));
+        } catch (_) { }
+      };
+
+      splitter.addEventListener("pointerup", stopDrag);
+      splitter.addEventListener("pointercancel", stopDrag);
+    }
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&",
+        "<": "<",
+        ">": ">",
+        '"': '"',
+        "'": "'"
+      }[c]));
+    }
+
+    function renderHighlightedFile() {
+      const preEl = document.getElementById("code");
+      const selectedMode = document.getElementById("langSelect").value;
+      const lang = selectedMode === "auto" ? detectLanguageFromPath(currentFilePath) : selectedMode;
+      highlightCodeElement(preEl, currentFileContent, lang);
+    }
+
+    async function copyCloneCommand() {
+      const cmd = `git clone ${cloneUrl}`;
+      try {
+        await navigator.clipboard.writeText(cmd);
+      } catch (_) {
+        const area = document.createElement("textarea");
+        area.value = cmd;
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        document.body.removeChild(area);
+      }
+      const btn = document.getElementById("cloneBtn");
+      const prev = btn.textContent;
+      btn.textContent = "Copied!";
+      setTimeout(() => { btn.textContent = prev; }, 1400);
+    }
+
+    async function openTree(subPath) {
+      const ref = encodeURIComponent(document.getElementById("branchSelect").value);
+      const p = encodeURIComponent(subPath);
+      const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/tree?ref=${ref}&path=${p}`);
+      const entries = res.ok ? await res.json() : [];
+
+      const parts = subPath ? subPath.split("/") : [];
+      let crumbs = `<button class="crumb-link" data-path="" style="cursor:pointer;text-decoration:underline;">root</button>`;
+      let acc = "";
+      for (const part of parts) {
+        acc = acc ? `${acc}/${part}` : part;
+        crumbs += ` / <button class="crumb-link" data-path="${esc(acc)}" style="cursor:pointer;text-decoration:underline;">${esc(part)}</button>`;
+      }
+      document.getElementById("breadcrumb").innerHTML = crumbs;
+
+      const panel = document.getElementById("treePanel");
+      if (!entries.length) {
+        panel.innerHTML = '<div class="meta">Empty tree or no commits on this branch yet.</div>';
+        return;
+      }
+
+      const parentPath = parts.length > 1 ? parts.slice(0, -1).join("/") : "";
+      const upRow = subPath
+        ? `<div class="entry tree-item" data-type="tree" data-path="${esc(parentPath)}"><span class="entry-name">..</span><span class="meta entry-type">dir</span></div>`
+        : "";
+
+      panel.innerHTML = upRow + entries.map((e) => {
+        const icon = e.type === "tree" ? "📁" : "📄 ";
+        return `<div class="entry tree-item" data-type="${esc(e.type)}" data-path="${esc(e.path)}"><span class="entry-name">${icon} ${esc(e.name)}</span><span class="meta entry-type">${esc(e.type)}</span></div>`;
+      }).join("");
+    }
+
+    async function openBlob(filePath) {
+      const ref = encodeURIComponent(document.getElementById("branchSelect").value);
+      const p = encodeURIComponent(filePath);
+      const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/blob?ref=${ref}&path=${p}`);
+      if (!res.ok) return;
+      const blob = await res.json();
+      currentFilePath = blob.path;
+      currentFileContent = blob.content;
+      document.getElementById("fileHeader").textContent = `${blob.path} (${blob.reference})`;
+      renderHighlightedFile();
+    }
+
+    async function pullBtnHandler(){
+      debugger;
+      mergeRepo(owner,repoName);
+    }
+
+    async function mergeRepo(owner, name) {
+      debugger
+      var selectedBranch = document.getElementById("branchSelect").value;
+      if(selectedBranch.toLowerCase() == "master"){
+        alert("Cannot merge master to master");
+      }
+
+      const payload = {
+        owner:owner.trim(),
+        name: name.trim(),
+        defaultBranch: document.getElementById("branchSelect").value || "master",
+        description: "merge request"
+      };
+      const res = await fetch("/api/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || "Failed to create repository");
+        return;
+      }
+      await loadRepos();
+    }
+
+    async function init() {
+      applyTheme(getSavedTheme());
+      initSplitter();
+      if (!owner || !repoName) {
+        document.getElementById("repoHeading").textContent = "[Missing repository parameters]";
+        document.getElementById("repoPath").textContent = `${new Date().toISOString()}`;
+
+        return;
+      }
+
+      document.title = `${owner}/${repoName} - LocalGitHub`;
+      document.getElementById("repoHeading").textContent = `[${owner}/${repoName}]`;
+      document.getElementById("repoPath").textContent = "[Repository Path]";
+      document.getElementById("cloneUrlDisplay").innerHTML = `<code>git clone ${esc(cloneUrl)}</code>`;
+
+      const bRes = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/branches`);
+      const branches = bRes.ok ? await bRes.json() : [];
+      const select = document.getElementById("branchSelect");
+      const options = branches.length ? branches : [initialBranch];
+      select.innerHTML = options.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+      if (options.includes(initialBranch)) {
+        select.value = initialBranch;
+      }
+
+      await openTree("");
+    }
+
+    document.getElementById("backBtn").addEventListener("click", () => {
+      window.location.href = isGod ? "/?god=true" : "/";
+    });
+    document.getElementById("cloneBtn").addEventListener("click", copyCloneCommand);
+    document.getElementById("pullBtn").addEventListener("click", pullBtnHandler);
+    document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+    document.getElementById("branchSelect").addEventListener("change", () => openTree(""));
+    document.getElementById("langSelect").addEventListener("change", renderHighlightedFile);
+
+    document.getElementById("breadcrumb").addEventListener("click", (e) => {
+      const crumb = e.target.closest(".crumb-link");
+      if (crumb) openTree(crumb.dataset.path ?? "");
+    });
+
+    document.getElementById("treePanel").addEventListener("click", (e) => {
+      const item = e.target.closest(".tree-item");
+      if (!item) return;
+      if (item.dataset.type === "tree") {
+        openTree(item.dataset.path ?? "");
+      } else {
+        openBlob(item.dataset.path ?? "");
+      }
+    });
+
+    
+
+    init();
+  </script>
+</body>
+
+</html>
