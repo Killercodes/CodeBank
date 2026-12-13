@@ -1,2 +1,2 @@
 # CodeBank
-local git server
+local git server for personal projects 
