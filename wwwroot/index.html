@@ -16,7 +16,7 @@
         <symbol xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" id="svgrepo-452210">
           <path
             d="M2.58536 17.4132C1.80488 16.6327 1.80488 15.3673 2.58536 14.5868L14.5868 2.58536C15.3673 1.80488 16.6327 1.80488 17.4132 2.58536L29.4146 14.5868C30.1951 15.3673 30.1951 16.6327 29.4146 17.4132L17.4132 29.4146C16.6327 30.1951 15.3673 30.1951 14.5868 29.4146L2.58536 17.4132Z"
-            fill="#EE513B" />
+            fill="var(--git-brand)" />
           <path
             d="M12.1489 5.06152L10.9336 6.27686L14.0725 9.41577C13.9455 9.68819 13.8746 9.99201 13.8746 10.3124C13.8746 11.222 14.4461 11.9981 15.2496 12.3012V19.9798C14.4461 20.2829 13.8746 21.059 13.8746 21.9686C13.8746 23.1422 14.826 24.0936 15.9996 24.0936C17.1732 24.0936 18.1246 23.1422 18.1246 21.9686C18.1246 21.144 17.6549 20.429 16.9684 20.0768V12.3117L19.9689 15.3122C19.8481 15.5791 19.7809 15.8754 19.7809 16.1874C19.7809 17.361 20.7323 18.3124 21.9059 18.3124C23.0795 18.3124 24.0309 17.361 24.0309 16.1874C24.0309 15.0138 23.0795 14.0624 21.9059 14.0624C21.6778 14.0624 21.4582 14.0983 21.2522 14.1648L18.0297 10.9423C18.0914 10.7433 18.1246 10.5317 18.1246 10.3124C18.1246 9.13878 17.1732 8.18738 15.9996 8.18738C15.7803 8.18738 15.5688 8.22061 15.3697 8.2823L12.1489 5.06152Z"
             fill="white" />
@@ -74,10 +74,12 @@
   </main>
 
   <footer>
-    <span class="footer-left">CodeBank 2026</span>
-    <span class="linkButton" id="themeBtn">🔆<!--button type="button" id="themeBtn">Dark Theme</button--></span>
+    <span>CodeBank 2026</span>
+    <span>PoweredBy killercodes.github.io</span>
+    <span class="linkButton" id="themeBtn">Theme</span>
   </footer>
 
+  <script src="theme.js"></script>
   <script>
     const params = new URLSearchParams(window.location.search);
     const isGod = params.get("god") === "true";
@@ -85,22 +87,7 @@
       document.getElementById("godIndicator").classList.add("visible");
     }
 
-    function applyTheme(theme) {
-      const normalized = theme === "dark" ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", normalized);
-      try { localStorage.setItem("gh-theme", normalized); } catch (_) { }
-      document.getElementById("themeBtn").textContent =
-        normalized === "dark" ? "Theme: Light" : "Theme: Dark";
-    }
-
-    function getSavedTheme() {
-      try { return localStorage.getItem("gh-theme") || "light"; } catch (_) { return "light"; }
-    }
-
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(current === "dark" ? "light" : "dark");
-    }
+    // Theme switching is handled by theme.js (initTheme).
 
     function toggleCreateBox() {
       const box = document.getElementById("createBox");
@@ -112,11 +99,11 @@
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&",
-        "<": "<",
-        ">": ">",
-        '"': '"',
-        "'": "'"
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
       }[c]));
     }
 
@@ -158,7 +145,7 @@
 
       list.innerHTML = repos.map((r) => {
         const deleteBtn = isGod
-          ? `<button type="button" class="danger delete-repo-btn" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}">❌Delete❌</button>`
+          ? `<button type="button" class="danger delete-repo-btn" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}">Delete</button>`
           : "";
         const cloneCmd = `git clone ${r.httpCloneUrl}`;
         return `
@@ -174,7 +161,9 @@
                 </span>
               
                 </div>
-              <div class="repo-description">${esc(r.description || "No description")}</div>
+              ${isGod
+                ? `<textarea class="repo-description repo-description-edit" data-owner="${esc(r.owner)}" data-name="${esc(r.name)}" rows="1" placeholder="No description" title="Edit description - saves when you click away">${esc(r.description || "")}</textarea>`
+                : `<div class="repo-description">${esc(r.description || "No description")}</div>`}
               
 
               <div class="clone-row"> 
@@ -196,6 +185,49 @@
           </div>
         `;
       }).join("");
+
+      list.querySelectorAll(".repo-description-edit").forEach(autoGrowDescription);
+    }
+
+    function autoGrowDescription(el) {
+      el.style.height = "auto";
+      el.style.height = `${el.scrollHeight}px`;
+    }
+
+    async function saveRepoDescription(el) {
+      const owner = el.dataset.owner || "";
+      const name = el.dataset.name || "";
+      const value = el.value.replace(/\r\n/g, "\n").trim();
+
+      if (value === (el.defaultValue || "").trim()) {
+        el.value = value;
+        autoGrowDescription(el);
+        return;
+      }
+
+      el.readOnly = true;
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}?god=true`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ description: value }),
+          keepalive: true
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        const saved = data.description ?? value;
+        el.value = saved;
+        el.defaultValue = saved;
+        el.classList.add("saved");
+        setTimeout(() => el.classList.remove("saved"), 1200);
+      } catch (err) {
+        el.value = el.defaultValue || "";
+        alert(`Could not save description: ${err.message}`);
+      } finally {
+        el.readOnly = false;
+        autoGrowDescription(el);
+      }
     }
 
     async function createRepo() {
@@ -237,7 +269,6 @@
     
 
 
-    document.getElementById("themeBtn").addEventListener("click", toggleTheme);
     document.getElementById("toggleCreateBtn").addEventListener("click", toggleCreateBox);
     document.getElementById("createSubmitBtn").addEventListener("click", createRepo);
     document.getElementById("searchBtn").addEventListener("click", loadRepos);
@@ -263,7 +294,17 @@
       }
     });
 
-    applyTheme(getSavedTheme());
+    document.getElementById("repoList").addEventListener("input", (e) => {
+      const area = e.target.closest(".repo-description-edit");
+      if (area) autoGrowDescription(area);
+    });
+
+    document.getElementById("repoList").addEventListener("focusout", (e) => {
+      const area = e.target.closest(".repo-description-edit");
+      if (area) saveRepoDescription(area);
+    });
+
+    initTheme();
     loadRepos();
   </script>
 </body>

@@ -200,39 +200,75 @@
   </header>
 
   <main class="container no-width">
-    <!--<div class="bar">
-        <button type="button" class="primary" id="backBtn">← All Repos</button>
-        
-        <label for="branchSelect" class="meta">Branch:</label>
-        <select id="branchSelect"></select>
-        <label for="langSelect" class="meta">Syntax:</label>
-        <select id="langSelect">
-            <option value="auto">Auto Detect</option>
-            <option value="javascript">JavaScript</option>
-            <option value="python">Python</option>
-            <option value="c">C</option>
-            <option value="cpp">C++</option>
-            <option value="csharp">C#</option>
-            <option value="none">Plain Text</option>
-        </select>
-        <span id="cloneUrlDisplay" class="meta"></span>
-    </div>-->
-
-    <button type="button" style="margin-left:50px;" class="search" id="backBtn">← All Repositories</button>
-    <span id="breadcrumb" class="meta" style="margin-bottom:0.5rem;"></span>
-
-    <div class="split-layout" id="splitLayout">
-      <div class="tree-panel" id="treePanel"></div>
-      <div class="splitter" id="splitter" title="Drag to resize panels"></div>
-      <div class="viewer-panel">
-        <div id="fileHeader" class="meta" style="margin-bottom:0.5rem;">Select a file to view its contents</div>
-        <pre id="code" data-lang="javascript"></pre>
-      </div>
+    <div class="repo-topbar">
+      <button type="button" class="search" id="backBtn">← All Repositories</button>
+      <span id="breadcrumb" class="meta"></span>
     </div>
+
+    <nav class="tabs" role="tablist" aria-label="Repository sections">
+      <button type="button" class="tab active" id="tab-code" data-tab="code" role="tab" aria-selected="true" aria-controls="panel-code">Code</button>
+      <button type="button" class="tab" id="tab-commits" data-tab="commits" role="tab" aria-selected="false" aria-controls="panel-commits" tabindex="-1">Commits <span class="tab-count" id="commitCount"></span></button>
+      <button type="button" class="tab" id="tab-issues" data-tab="issues" role="tab" aria-selected="false" aria-controls="panel-issues" tabindex="-1">Issues <span class="tab-count" id="issueCount"></span></button>
+    </nav>
+
+    <section class="tab-panel active" id="panel-code" role="tabpanel" aria-labelledby="tab-code">
+      <div class="split-layout" id="splitLayout">
+        <div class="tree-panel" id="treePanel"></div>
+        <div class="splitter" id="splitter" title="Drag to resize panels"></div>
+        <div class="viewer-panel">
+          <div class="viewer-head">
+            <div id="fileHeader" class="meta">Select a file to view its contents</div>
+            <button type="button" id="fileHistoryToggle" class="ghost" hidden>History</button>
+          </div>
+          <pre id="code" data-lang="javascript"></pre>
+          <section id="fileHistory" class="file-history" hidden>
+            <div class="panel-toolbar">
+              <span id="fileHistorySummary" class="meta">File history</span>
+              <button type="button" id="fileHistoryClose">Close</button>
+            </div>
+            <div id="fileHistoryList" class="file-history-list"></div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab-panel" id="panel-commits" role="tabpanel" aria-labelledby="tab-commits" hidden>
+      <div class="panel-toolbar">
+        <span class="meta" id="commitSummary">All commits across branches</span>
+        <button type="button" id="refreshCommitsBtn">Refresh</button>
+      </div>
+      <div id="commitList" class="commit-list"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-issues" role="tabpanel" aria-labelledby="tab-issues" hidden>
+      <div class="panel-toolbar">
+        <div class="segmented" id="issueFilter" role="group" aria-label="Filter issues">
+          <button type="button" class="active" data-state="open">Open</button>
+          <button type="button" data-state="closed">Closed</button>
+          <button type="button" data-state="all">All</button>
+        </div>
+        <button type="button" class="primary" id="newIssueBtn">New issue</button>
+      </div>
+
+      <div id="issueCreate" class="issue-create">
+        <label class="field-label" for="issueTitle">Title</label>
+        <input id="issueTitle" maxlength="200" placeholder="Short, descriptive title" />
+        <label class="field-label" for="issueBody">Description</label>
+        <textarea id="issueBody" rows="7" maxlength="100000" placeholder="Add more detail (optional)"></textarea>
+        <div class="bar">
+          <button type="button" class="primary" id="issueSubmitBtn">Create issue</button>
+          <button type="button" id="issueCancelBtn">Cancel</button>
+        </div>
+      </div>
+
+      <div id="issueDetail" class="issue-detail" hidden></div>
+      <div id="issueList" class="issue-list"></div>
+    </section>
   </main>
 
   <footer>
-    <span class="footer-left"> CodeBank <span id="repoPath">Time</span></span>
+    <span>CodeBank 2026</span>
+    <span>PoweredBy killercodes.github.io</span>
     <span class="linkButton" id="themeBtn">🔆<!--button type="button" id="themeBtn">Dark Theme</button--></span>
   </footer>
 
@@ -323,9 +359,11 @@
 
     function escapeHtml(text) {
       return String(text ?? '')
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function detectLanguageFromPath(filePath) {
@@ -443,11 +481,11 @@
 
     function esc(s) {
       return String(s ?? "").replace(/[&<>"']/g, (c) => ({
-        "&": "&",
-        "<": "<",
-        ">": ">",
-        '"': '"',
-        "'": "'"
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
       }[c]));
     }
 
@@ -458,18 +496,416 @@
       highlightCodeElement(preEl, currentFileContent, lang);
     }
 
-    async function copyCloneCommand() {
-      const cmd = `git clone ${cloneUrl}`;
+    function formatDate(value) {
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "";
+      return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    async function copyText(text) {
       try {
-        await navigator.clipboard.writeText(cmd);
+        await navigator.clipboard.writeText(text);
       } catch (_) {
         const area = document.createElement("textarea");
-        area.value = cmd;
+        area.value = text;
         document.body.appendChild(area);
         area.select();
         document.execCommand("copy");
         document.body.removeChild(area);
       }
+    }
+
+    const TAB_NAMES = ["code", "commits", "issues"];
+    let activeTab = "code";
+    let commitsLoaded = false;
+    let issuesLoaded = false;
+    let issuesCache = [];
+    let issueFilter = "open";
+
+    function setActiveTab(tab, updateUrl = true) {
+      if (!TAB_NAMES.includes(tab)) tab = "code";
+      activeTab = tab;
+
+      document.querySelectorAll(".tab").forEach((btn) => {
+        const isActive = btn.dataset.tab === tab;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", isActive ? "true" : "false");
+        btn.tabIndex = isActive ? 0 : -1;
+      });
+
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        const isActive = panel.id === `panel-${tab}`;
+        panel.classList.toggle("active", isActive);
+        panel.hidden = !isActive;
+      });
+
+      if (updateUrl) {
+        const url = new URL(window.location.href);
+        url.searchParams.set("tab", tab);
+        history.replaceState(null, "", url);
+      }
+
+      if (tab === "commits") loadCommits();
+      if (tab === "issues") loadIssues();
+    }
+
+    function initTabs() {
+      document.querySelectorAll(".tab").forEach((btn) => {
+        btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
+        btn.addEventListener("keydown", (e) => {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          const tabs = Array.from(document.querySelectorAll(".tab"));
+          const index = tabs.indexOf(btn);
+          const next = e.key === "ArrowRight"
+            ? (index + 1) % tabs.length
+            : (index - 1 + tabs.length) % tabs.length;
+          tabs[next].focus();
+          setActiveTab(tabs[next].dataset.tab);
+        });
+      });
+    }
+
+    async function loadCommits(force = false) {
+      if (commitsLoaded && !force) return;
+
+      const list = document.getElementById("commitList");
+      const summary = document.getElementById("commitSummary");
+      list.innerHTML = '<div class="meta">Loading commits…</div>';
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const commits = await res.json();
+        commitsLoaded = true;
+
+        document.getElementById("commitCount").textContent = commits.length ? String(commits.length) : "";
+        summary.textContent = `${commits.length} commit${commits.length === 1 ? "" : "s"} across all branches`;
+
+        if (!commits.length) {
+          list.innerHTML = '<div class="meta">No commits yet. Push to this repository to see history.</div>';
+          return;
+        }
+
+        list.innerHTML = commits.map((commit) => {
+          const fullSha = String(commit.commitId ?? "");
+          const shortSha = fullSha.slice(0, 7);
+          const lines = String(commit.message ?? "").replace(/\r\n/g, "\n").split("\n");
+          const subject = lines[0] || "(no message)";
+          const body = lines.slice(1).join("\n").trim();
+
+          const filesChanged = Number(commit.filesChanged ?? 0);
+          const insertions = Number(commit.insertions ?? 0);
+          const deletions = Number(commit.deletions ?? 0);
+          const statLines = String(commit.stats ?? "")
+            .replace(/\r\n/g, "\n")
+            .split("\n")
+            .filter((line) => line.trim() && !/\bfiles? changed\b/.test(line));
+          const fileWord = filesChanged === 1 ? "file" : "files";
+          const statRows = statLines.map((line) => {
+            const barIndex = line.indexOf("|");
+            if (barIndex < 0) {
+              return `<div class="commit-stat-line"><span class="commit-stat-bar">${esc(line.trim())}</span></div>`;
+            }
+            const rawPath = line.slice(0, barIndex).trim();
+            const bar = line.slice(barIndex + 1).trim();
+            const canOpen = rawPath && !rawPath.includes("=>") && !rawPath.includes("...");
+            const pathHtml = canOpen
+              ? `<button type="button" class="commit-stat-path" data-path="${esc(rawPath)}" title="Open this file in the Code tab">${esc(rawPath)}</button>`
+              : `<span class="commit-stat-path-static">${esc(rawPath)}</span>`;
+            return `<div class="commit-stat-line">${pathHtml}<span class="commit-stat-bar">${esc(bar)}</span></div>`;
+          }).join("");
+          const diffBlock = statLines.length
+            ? `
+                <details class="commit-diffstat">
+                  <summary>${filesChanged} ${fileWord} changed <span class="commit-add">+${insertions}</span> <span class="commit-del">−${deletions}</span></summary>
+                  <div class="commit-stat">${statRows}</div>
+                </details>
+              `
+            : "";
+
+          return `
+            <article class="commit-row">
+              <div class="commit-main">
+                <div class="commit-subject">${esc(subject)}</div>
+                ${body ? `<pre class="commit-body">${esc(body)}</pre>` : ""}
+                <div class="meta">${esc(formatDate(commit.date))}</div>
+                ${diffBlock}
+                <section class="commit-show" hidden></section>
+              </div>
+              <button type="button" class="commit-sha" data-sha="${esc(fullSha)}" data-short="${esc(shortSha)}" aria-expanded="false" title="Show git show output">${esc(shortSha)}</button>
+            </article>
+          `;
+        }).join("");
+      } catch (err) {
+        list.innerHTML = `<div class="meta">Could not load commits: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function issueStateLabel(state) {
+      return state === "closed" ? "Closed" : "Open";
+    }
+
+    function updateIssueCount() {
+      const openCount = issuesCache.filter((issue) => issue.state === "open").length;
+      document.getElementById("issueCount").textContent = openCount ? String(openCount) : "";
+      document.getElementById("tab-issues").title = `${openCount} open issue${openCount === 1 ? "" : "s"}`;
+    }
+
+    function renderIssueCard(issue) {
+      const commentCount = (issue.comments || []).length;
+      const opened = formatDate(issue.createdAt);
+      return `
+        <article class="issue-card" data-id="${issue.id}">
+          <div class="issue-card-main">
+            <div class="issue-title-row">
+              <span class="issue-state ${esc(issue.state)}">${issueStateLabel(issue.state)}</span>
+              <strong class="issue-title">${esc(issue.title)}</strong>
+            </div>
+            <div class="meta">#${issue.id} opened ${esc(opened)} by ${esc(issue.author || "mo")} · ${commentCount} comment${commentCount === 1 ? "" : "s"}</div>
+          </div>
+          <button type="button" class="issue-view-btn" data-id="${issue.id}">View</button>
+        </article>
+      `;
+    }
+
+    function setIssueFilter(state) {
+      issueFilter = state;
+      document.querySelectorAll("#issueFilter button[data-state]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.state === state);
+      });
+    }
+
+    function renderIssueList() {
+      const list = document.getElementById("issueList");
+      const filtered = issuesCache.filter((issue) => issueFilter === "all" || issue.state === issueFilter);
+
+      if (!filtered.length) {
+        list.innerHTML = `<div class="meta">No ${esc(issueFilter)} issues. Create one with “New issue”.</div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(renderIssueCard).join("");
+    }
+
+    function closeIssueDetail() {
+      const detail = document.getElementById("issueDetail");
+      detail.hidden = true;
+      detail.innerHTML = "";
+      document.getElementById("issueList").hidden = false;
+    }
+
+    async function loadIssues(force = false) {
+      if (issuesLoaded && !force) return;
+
+      const list = document.getElementById("issueList");
+      list.innerHTML = '<div class="meta">Loading issues…</div>';
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/issues?state=all`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        issuesCache = await res.json();
+        issuesLoaded = true;
+        updateIssueCount();
+        renderIssueList();
+      } catch (err) {
+        list.innerHTML = `<div class="meta">Could not load issues: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function openIssueCreate() {
+      closeIssueDetail();
+      document.getElementById("issueCreate").classList.add("open");
+      document.getElementById("issueTitle").focus();
+    }
+
+    function closeIssueCreate() {
+      const box = document.getElementById("issueCreate");
+      if (!box) return;
+      box.classList.remove("open");
+      document.getElementById("issueTitle").value = "";
+      document.getElementById("issueBody").value = "";
+    }
+
+    async function createIssue() {
+      const title = document.getElementById("issueTitle").value.trim();
+      const body = document.getElementById("issueBody").value.trim();
+      if (!title) {
+        alert("Issue title is required.");
+        document.getElementById("issueTitle").focus();
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/issues`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        issuesCache.unshift(data);
+        setIssueFilter("open");
+        updateIssueCount();
+        renderIssueList();
+        closeIssueCreate();
+        openIssueDetail(data.id);
+      } catch (err) {
+        alert(`Could not create issue: ${err.message}`);
+      }
+    }
+
+    async function updateIssueState(issueId, state) {
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/issues/${issueId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        const index = issuesCache.findIndex((issue) => issue.id === data.id);
+        if (index >= 0) issuesCache[index] = data;
+        updateIssueCount();
+        renderIssueList();
+        openIssueDetail(data.id);
+      } catch (err) {
+        alert(`Could not update issue: ${err.message}`);
+      }
+    }
+
+    async function updateIssue(issueId) {
+      const title = document.getElementById("issueEditTitle").value.trim();
+      const body = document.getElementById("issueEditBody").value.trim();
+      if (!title) {
+        alert("Issue title is required.");
+        document.getElementById("issueEditTitle").focus();
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/issues/${issueId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        const index = issuesCache.findIndex((issue) => issue.id === data.id);
+        if (index >= 0) issuesCache[index] = data;
+        renderIssueList();
+        openIssueDetail(data.id);
+      } catch (err) {
+        alert(`Could not save issue: ${err.message}`);
+      }
+    }
+
+    async function addIssueComment(issueId) {
+      const bodyEl = document.getElementById("commentBody");
+      const body = bodyEl.value.trim();
+      if (!body) {
+        alert("Comment body is required.");
+        bodyEl.focus();
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/issues/${issueId}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        const issue = issuesCache.find((item) => item.id === issueId);
+        if (issue) {
+          issue.comments = issue.comments || [];
+          issue.comments.push(data);
+          issue.updatedAt = data.createdAt;
+        }
+        openIssueDetail(issueId);
+      } catch (err) {
+        alert(`Could not add comment: ${err.message}`);
+      }
+    }
+
+    function openIssueDetail(issueId) {
+      const issue = issuesCache.find((item) => item.id === issueId);
+      if (!issue) return;
+
+      closeIssueCreate();
+      const detail = document.getElementById("issueDetail");
+      const comments = issue.comments || [];
+      const commentHtml = comments.length
+        ? comments.map((comment) => `
+            <article class="comment-card">
+              <div class="meta">${esc(comment.author || "mo")} commented ${esc(formatDate(comment.createdAt))}</div>
+              <div class="comment-body">${esc(comment.body)}</div>
+            </article>
+          `).join("")
+        : '<div class="meta">No comments yet.</div>';
+
+      detail.innerHTML = `
+        <div class="panel-toolbar">
+          <button type="button" id="issueBackBtn">← Back to issues</button>
+          <span class="issue-state ${esc(issue.state)}">${issueStateLabel(issue.state)}</span>
+        </div>
+        <h2 class="issue-detail-title">${esc(issue.title)} <span class="meta">#${issue.id}</span></h2>
+        <div class="meta">opened ${esc(formatDate(issue.createdAt))} by ${esc(issue.author || "mo")} · updated ${esc(formatDate(issue.updatedAt))}</div>
+        <div class="issue-body">${esc(issue.body || "No description provided.")}</div>
+        <div class="bar" style="margin-top:1rem;">
+          <button type="button" class="${issue.state === "open" ? "danger" : "primary"}" id="issueToggleStateBtn">
+            ${issue.state === "open" ? "Close issue" : "Reopen issue"}
+          </button>
+          <button type="button" id="issueEditBtn">Edit</button>
+        </div>
+        <div id="issueEdit" class="issue-create">
+          <label class="field-label" for="issueEditTitle">Title</label>
+          <input id="issueEditTitle" maxlength="200" />
+          <label class="field-label" for="issueEditBody">Description</label>
+          <textarea id="issueEditBody" rows="6" maxlength="100000"></textarea>
+          <div class="bar">
+            <button type="button" class="primary" id="issueEditSaveBtn">Save changes</button>
+            <button type="button" id="issueEditCancelBtn">Cancel</button>
+          </div>
+        </div>
+        <h3 class="section-title">Comments (${comments.length})</h3>
+        <div class="comment-list">${commentHtml}</div>
+        <div class="issue-comment-form">
+          <label class="field-label" for="commentBody">Add a comment</label>
+          <textarea id="commentBody" rows="3" placeholder="Leave a comment"></textarea>
+          <div class="bar" style="margin-top:0.5rem;">
+            <button type="button" class="primary" id="commentSubmitBtn">Comment</button>
+          </div>
+        </div>
+      `;
+
+      detail.hidden = false;
+      document.getElementById("issueList").hidden = true;
+      detail.scrollIntoView({ behavior: "smooth", block: "start" });
+
+      document.getElementById("issueBackBtn").addEventListener("click", closeIssueDetail);
+      document.getElementById("issueToggleStateBtn").addEventListener("click", () => {
+        updateIssueState(issue.id, issue.state === "open" ? "closed" : "open");
+      });
+      document.getElementById("issueEditBtn").addEventListener("click", () => {
+        document.getElementById("issueEditTitle").value = issue.title;
+        document.getElementById("issueEditBody").value = issue.body || "";
+        document.getElementById("issueEdit").classList.add("open");
+        document.getElementById("issueEditTitle").focus();
+      });
+      document.getElementById("issueEditCancelBtn").addEventListener("click", () => {
+        document.getElementById("issueEdit").classList.remove("open");
+      });
+      document.getElementById("issueEditSaveBtn").addEventListener("click", () => updateIssue(issue.id));
+      document.getElementById("commentSubmitBtn").addEventListener("click", () => addIssueComment(issue.id));
+    }
+
+    async function copyCloneCommand() {
+      await copyText(`git clone ${cloneUrl}`);
       const btn = document.getElementById("cloneBtn");
       const prev = btn.textContent;
       btn.textContent = "Copied!";
@@ -508,56 +944,233 @@
       }).join("");
     }
 
+    function renderFileHistoryEntries(entries) {
+      if (!entries.length) return '<div class="meta">No history found for this file.</div>';
+
+      return entries.map((entry) => {
+        const sha = String(entry.commitId ?? "");
+        const patch = String(entry.patch ?? "").trim();
+        return `
+          <details class="file-history-entry">
+            <summary>
+              <span class="file-history-subject">${esc(entry.subject || "(no subject)")}</span>
+              <span class="meta">${esc(sha.slice(0, 7))} · ${esc(formatDate(entry.date))}</span>
+            </summary>
+            ${patch
+              ? `<pre class="file-patch">${esc(patch)}</pre>`
+              : '<div class="meta">No patch recorded for this commit.</div>'}
+          </details>
+        `;
+      }).join("");
+    }
+
+    let fileHistoryToken = 0;
+
+    async function loadFileHistory(filePath) {
+      const token = ++fileHistoryToken;
+      const panel = document.getElementById("fileHistory");
+      const list = document.getElementById("fileHistoryList");
+      const summary = document.getElementById("fileHistorySummary");
+
+      panel.hidden = false;
+      list.innerHTML = '<div class="meta">Loading file history…</div>';
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/file-history?path=${encodeURIComponent(filePath)}`);
+        if (token !== fileHistoryToken) return;
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const entries = await res.json();
+        if (token !== fileHistoryToken) return;
+
+        summary.textContent = `${entries.length} commit${entries.length === 1 ? "" : "s"} · ${filePath}`;
+        list.innerHTML = renderFileHistoryEntries(entries);
+      } catch (err) {
+        if (token !== fileHistoryToken) return;
+        summary.textContent = "File history";
+        list.innerHTML = `<div class="meta">Could not load file history: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function resetFileHistoryPanel() {
+      fileHistoryToken++;
+      document.getElementById("fileHistory").hidden = true;
+      document.getElementById("fileHistoryList").innerHTML = "";
+      document.getElementById("fileHistorySummary").textContent = "File history";
+      const toggle = document.getElementById("fileHistoryToggle");
+      toggle.hidden = false;
+      toggle.textContent = "History";
+    }
+
+    function toggleFileHistory() {
+      const panel = document.getElementById("fileHistory");
+      const btn = document.getElementById("fileHistoryToggle");
+      if (panel.hidden) {
+        panel.hidden = false;
+        btn.textContent = "Hide history";
+        if (currentFilePath) loadFileHistory(currentFilePath);
+      } else {
+        panel.hidden = true;
+        btn.textContent = "History";
+      }
+    }
+
+    async function toggleCommitShow(btn) {
+      const section = btn.closest(".commit-row")?.querySelector(".commit-show");
+      if (!section) return;
+
+      const sha = btn.dataset.sha || "";
+      const wasOpen = btn.getAttribute("aria-expanded") === "true";
+
+      if (wasOpen) {
+        btn.setAttribute("aria-expanded", "false");
+        section.hidden = true;
+        section.dataset.sha = "";
+        section.innerHTML = "";
+        return;
+      }
+
+      btn.setAttribute("aria-expanded", "true");
+      section.hidden = false;
+      section.dataset.sha = sha;
+      section.innerHTML = '<div class="meta">Loading git show…</div>';
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits/${encodeURIComponent(sha)}`);
+        if (section.dataset.sha !== sha) return;
+
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || `HTTP ${res.status}`);
+        }
+
+        const detail = await res.json();
+        if (section.dataset.sha !== sha) return;
+        section.innerHTML = `<pre class="commit-show-output">${esc(detail.output || "")}</pre>`;
+      } catch (err) {
+        if (section.dataset.sha !== sha) return;
+        section.innerHTML = `<div class="meta">Could not load commit ${esc(btn.dataset.short || "")}: ${esc(err.message)}</div>`;
+      }
+    }
+
+    async function openFileFromCommit(filePath) {
+      setActiveTab("code");
+      const ref = document.getElementById("branchSelect").value;
+      let exists = false;
+
+      try {
+        const dir = filePath.includes("/") ? filePath.slice(0, filePath.lastIndexOf("/")) : "";
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/tree?ref=${encodeURIComponent(ref)}&path=${encodeURIComponent(dir)}`);
+        if (res.ok) {
+          const entries = await res.json();
+          exists = entries.some((entry) => entry.type === "blob" && entry.path === filePath);
+        }
+      } catch (_) { }
+
+      if (exists) {
+        await openBlob(filePath);
+        return;
+      }
+
+      currentFilePath = filePath;
+      currentFileContent = "";
+      document.getElementById("fileHeader").textContent = `${filePath} (not found on this branch)`;
+      document.getElementById("code").textContent = "";
+      resetFileHistoryPanel();
+    }
+
     async function openBlob(filePath) {
       const ref = encodeURIComponent(document.getElementById("branchSelect").value);
       const p = encodeURIComponent(filePath);
       const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/blob?ref=${ref}&path=${p}`);
-      if (!res.ok) return;
-      const blob = await res.json();
-      currentFilePath = blob.path;
-      currentFileContent = blob.content;
-      document.getElementById("fileHeader").textContent = `${blob.path} (${blob.reference})`;
-      renderHighlightedFile();
-    }
 
-    async function pullBtnHandler(){
-      debugger;
-      mergeRepo(owner,repoName);
-    }
-
-    async function mergeRepo(owner, name) {
-      debugger
-      var selectedBranch = document.getElementById("branchSelect").value;
-      if(selectedBranch.toLowerCase() == "master"){
-        alert("Cannot merge master to master");
+      if (res.ok) {
+        const blob = await res.json();
+        currentFilePath = blob.path;
+        currentFileContent = blob.content;
+        document.getElementById("fileHeader").textContent = `${blob.path} (${blob.reference})`;
+        renderHighlightedFile();
+      } else {
+        currentFilePath = filePath;
+        currentFileContent = "";
+        document.getElementById("fileHeader").textContent = `${filePath} (not found on this branch)`;
+        document.getElementById("code").textContent = "";
       }
 
-      const payload = {
-        owner:owner.trim(),
-        name: name.trim(),
-        defaultBranch: document.getElementById("branchSelect").value || "master",
-        description: "merge request"
-      };
-      const res = await fetch("/api/merge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.error || "Failed to create repository");
+      resetFileHistoryPanel();
+    }
+
+    async function pullBtnHandler() {
+      await mergeRepo(owner, repoName);
+    }
+
+    async function mergeRepo(ownerName, name) {
+      const selectedBranch = document.getElementById("branchSelect").value;
+      if (!selectedBranch || selectedBranch.toLowerCase() === "master") {
+        alert("Cannot merge master into master.");
         return;
       }
-      await loadRepos();
+
+      if (!confirm(`Merge '${selectedBranch}' into master and delete the source branch?`)) return;
+
+      try {
+        const payload = {
+          owner: ownerName.trim(),
+          name: name.trim(),
+          defaultBranch: selectedBranch,
+          description: "merge request"
+        };
+        const res = await fetch("/api/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+        alert(`Merged '${selectedBranch}' into master: ${data}`);
+        await loadBranches("master");
+        commitsLoaded = false;
+        await openTree("");
+        if (activeTab === "commits") await loadCommits(true);
+      } catch (err) {
+        alert(`Merge failed: ${err.message}`);
+      }
+    }
+
+    async function loadBranches(preferredBranch) {
+      const select = document.getElementById("branchSelect");
+      const previous = preferredBranch ?? select.value;
+      let branches = [];
+
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/branches`);
+        if (res.ok) branches = await res.json();
+      } catch (_) { }
+
+      const options = branches.length ? branches : [initialBranch];
+      select.innerHTML = options.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+
+      if (options.includes(previous)) select.value = previous;
+      else if (options.includes("master")) select.value = "master";
+      else if (options.includes(initialBranch)) select.value = initialBranch;
+
+      return options;
     }
 
     async function init() {
       applyTheme(getSavedTheme());
       initSplitter();
+      initTabs();
+
       if (!owner || !repoName) {
         document.getElementById("repoHeading").textContent = "[Missing repository parameters]";
         document.getElementById("repoPath").textContent = `${new Date().toISOString()}`;
-
+        setActiveTab("code", false);
         return;
       }
 
@@ -566,16 +1179,12 @@
       document.getElementById("repoPath").textContent = "[Repository Path]";
       document.getElementById("cloneUrlDisplay").innerHTML = `<code>git clone ${esc(cloneUrl)}</code>`;
 
-      const bRes = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/branches`);
-      const branches = bRes.ok ? await bRes.json() : [];
-      const select = document.getElementById("branchSelect");
-      const options = branches.length ? branches : [initialBranch];
-      select.innerHTML = options.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
-      if (options.includes(initialBranch)) {
-        select.value = initialBranch;
-      }
-
+      await loadBranches(initialBranch);
       await openTree("");
+
+      const requestedTab = TAB_NAMES.includes(params.get("tab")) ? params.get("tab") : "code";
+      setActiveTab(requestedTab, false);
+      if (requestedTab !== "issues") loadIssues();
     }
 
     document.getElementById("backBtn").addEventListener("click", () => {
@@ -602,7 +1211,44 @@
       }
     });
 
-    
+    document.getElementById("refreshCommitsBtn").addEventListener("click", () => loadCommits(true));
+
+    document.getElementById("fileHistoryToggle").addEventListener("click", toggleFileHistory);
+    document.getElementById("fileHistoryClose").addEventListener("click", () => {
+      document.getElementById("fileHistory").hidden = true;
+      document.getElementById("fileHistoryToggle").textContent = "History";
+    });
+
+    document.getElementById("commitList").addEventListener("click", async (e) => {
+      const pathBtn = e.target.closest(".commit-stat-path");
+      if (pathBtn) {
+        await openFileFromCommit(pathBtn.dataset.path || "");
+        return;
+      }
+
+      const shaBtn = e.target.closest(".commit-sha");
+      if (shaBtn) {
+        await toggleCommitShow(shaBtn);
+      }
+    });
+
+    document.getElementById("newIssueBtn").addEventListener("click", openIssueCreate);
+    document.getElementById("issueCancelBtn").addEventListener("click", closeIssueCreate);
+    document.getElementById("issueSubmitBtn").addEventListener("click", createIssue);
+
+    document.getElementById("issueFilter").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-state]");
+      if (!btn) return;
+      closeIssueDetail();
+      setIssueFilter(btn.dataset.state);
+      renderIssueList();
+    });
+
+    document.getElementById("issueList").addEventListener("click", (e) => {
+      const target = e.target.closest(".issue-view-btn") || e.target.closest(".issue-card");
+      if (!target) return;
+      openIssueDetail(Number(target.dataset.id));
+    });
 
     init();
   </script>
