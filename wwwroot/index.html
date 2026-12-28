@@ -38,11 +38,11 @@
         <option value="size">Largest Size</option>
       </select>
       <button type="button" class="search" id="searchBtn">Search Repo</button> &nbsp;
-      <button type="button" class="primary" id="toggleCreateBtn">Create Bare Repo</button>
+      
     </div>
 
     <div class="ribbon-right">
-
+        <button type="button" class="primary" id="toggleCreateBtn">Create New Repo</button>
     </div>
   </header>
 
@@ -171,11 +171,11 @@
               </div>
 
               <div class="meta">
-                <span class="info">  <b>Created On:</b> ${(r.createdOn.slice(0, 19))} </span>
-                <br>
-                <span class="info">  <b>Modified On:</b> ${(r.lastUpdatedUtc.slice(0, 19))} </span>
-                |
+              <br>
+                <span class="info">  <b>Created On:</b> ${(r.createdOn.slice(0, 19))} </span>                
+                <span class="info">  <b>Modified On:</b> ${(r.lastUpdatedUtc.slice(0, 19)).replace('T',' ')} </span>              
                 <span class="info">  <b>Local Path:</b> ${(r.localClonePath)} </span>
+ 
               </div>
             </div>
             <div style="display:flex; gap:0.45rem; align-items:center;">
