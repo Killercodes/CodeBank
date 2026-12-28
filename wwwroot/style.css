@@ -1121,14 +1121,17 @@
     .entry-name {
       flex: 1 1 auto;
       min-width: 0;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      /*overflow-wrap: anywhere;*/
+      /*word-break: break-word;*/
       line-height: 1.35;
-      padding: 10px 10px;
+      /*padding: 10px 10px;*/
+      overflow: hidden;
+      white-space: nowrap;    
     }
 
     .entry-type {
       flex-shrink: 0;
+      display: none; 
     }
 
     .entry:last-child {
