@@ -23,7 +23,8 @@
       --footer-link-hover: var(--fg);
       --scrollbar-thumb: #8c959f;
       --git-brand: #ee513b;
-      --code-font: 'Cascadia Code',Consolar, monospace;
+  --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
 
     [data-theme="dark"] {
@@ -51,7 +52,8 @@
       --footer-link-hover: var(--fg);
       --scrollbar-thumb: #484f58;
       --git-brand: #ee513b;
-      --code-font: 'Cascadia Code',Consolar, monospace;
+  --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     }
 
     [data-theme="matrix"] {
@@ -80,6 +82,7 @@
     --scrollbar-thumb: #3a5a48;
     --git-brand: #ee513b;
   --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
 [data-theme="blue"] {
@@ -108,6 +111,7 @@
     --scrollbar-thumb: #3a5478;
     --git-brand: #ee513b;
   --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
 [data-theme="amber"] {
@@ -136,6 +140,7 @@
     --scrollbar-thumb: #5a4a32;
     --git-brand: #ee513b;
   --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
 [data-theme="claude"] {
@@ -164,9 +169,18 @@
     --scrollbar-thumb: #b8b2a4;
     --git-brand: #ee513b;
   --code-font: 'Cascadia Code', Consolas, monospace;
+  --default-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
      * { box-sizing: border-box; }
+     
+    body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+    
+    input, button, textarea, select {
+      font-family: inherit;
+    }
 
     body {
       margin: 0;
@@ -192,19 +206,19 @@
     }
 
     .ribbon {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.7rem 1.25rem;
-      background: var(--bg-subtle);
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.7rem 1.25rem;
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--border);
+        flex-wrap: wrap;
 
         position: sticky;
         top: 0;          /* Distance from the top edge where it locks */
         z-index: 1000;
-
+        
     }
 
     .ribbon-left, .ribbon-right {
@@ -212,6 +226,14 @@
       align-items: center;
       gap: 0.6rem;
       flex-wrap: wrap;
+    }
+    
+    .ribbon-left{
+        padding-left: 100px;
+    }
+    
+    .ribbon-right{
+        padding-right: 100px;
     }
 
     .ribbon-center {
@@ -221,11 +243,11 @@
     .brand { font-weight: 700; font-size: 1.5rem; }
     .brand-small { font-family: 'Courier New', Courier, monospace; font-weight: 700; font-size: 1rem; }
 
-    .container { max-width: 1500px; margin: 1.5rem auto; padding: 0 1rem; }
+    .container { max-width: 90%; margin: 1.5rem auto; padding: 0 1rem; }
 
-    .container.no-width { max-width: 1600px; margin: 1.5rem auto; padding: 0 1rem; }
+    .container.no-width { max-width: 1900px; margin: 1.5rem auto; padding: 0 1rem; }
 
-    .bar { display: flex; gap: 0.75rem;  flex-wrap: wrap; }
+    .bar { display: flex; gap: 0.75rem;  flex-wrap: wrap; align-items: center; }
     input, select, button {
       padding: 0.45rem 0.7rem;
       border: 1px solid var(--btn-border);
@@ -323,7 +345,7 @@
     .browse-repo-btn{
       font-weight: 600 !important;
       cursor: pointer;
-      font-family: var(--code-font);
+      font-family: var(--default-font);
       color: var(--link);
       padding: 10px 10px;
       font-size: 20px;
@@ -400,8 +422,8 @@
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 1rem;
-      font-size: 0.75em;
+      gap: 2rem;
+      font-size: 0.99em;
     }
 
     .footer-left,
@@ -492,16 +514,19 @@
 
     .info{
       color: var(--fg-muted);
+      padding: 5px;
     }
 
     .info:hover{
       color: var(--info-hover);
-      cursor:help;
+      cursor:arrow;
+      /*text-shadow: 0 0 1.65px currentColor;*/
     }
 
     .crumb-link{
       font-size: 14px;
       color: var(--fg-muted);
+      font-family: "Cascadia Code";cursor:pointer;text-decoration:underline !important;
     }
 
 /* Repository tabs */
@@ -530,6 +555,7 @@
       font-weight: 600;
       padding: 0.55rem 0.9rem;
       margin-bottom: -1px;
+      font-size: 1.0em;
     }
 
     .tab:hover {
@@ -577,7 +603,7 @@
     .panel-toolbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: start;
       gap: 0.75rem;
       flex-wrap: wrap;
       margin: 0.2rem 0 0.85rem;
@@ -768,11 +794,12 @@
       overflow-wrap: anywhere;
     }
 
+    /*
     #fileHistoryToggle {
       flex-shrink: 0;
       font-size: 0.82rem;
       padding: 0.25rem 0.6rem;
-    }
+    }*/
 
     .file-history {
       flex-shrink: 0;
@@ -1124,14 +1151,14 @@
       /*overflow-wrap: anywhere;*/
       /*word-break: break-word;*/
       line-height: 1.35;
-      /*padding: 10px 10px;*/
+      padding: 5px 5px;
       overflow: hidden;
-      white-space: nowrap;    
+      white-space: nowrap;
     }
 
     .entry-type {
       flex-shrink: 0;
-      display: none; 
+      display: none;
     }
 
     .entry:last-child {
