@@ -25,7 +25,31 @@ public sealed record FileHistoryEntryDto(
 
 public sealed record CommitDetailDto(
     string CommitId,
-    string Output);
+    string Output,
+    bool Truncated = false);
+
+public sealed record GitCommandResult(int ExitCode, string StandardOutput, string StandardError, bool Truncated = false, TimeSpan Duration = default)
+{
+    public void Deconstruct(out int exitCode, out string standardOutput, out string standardError)
+    {
+        exitCode = ExitCode;
+        standardOutput = StandardOutput;
+        standardError = StandardError;
+    }
+}
+
+public sealed record GitCompareResult(string BaseRef, string HeadRef, string Stat, string Diff, bool Truncated = false);
+
+public sealed record GitSearchHit(string Path, int Line, string Text);
+
+public sealed record GitPickaxeHit(string CommitId, DateTimeOffset Date, string Subject);
+
+public sealed record GitBlameLine(int LineNumber, string CommitId, string Author, DateTimeOffset Date, string Content);
+
+public sealed record GitTagDto(string Name, string Target, string? Subject, DateTimeOffset? Date);
+
+public sealed record GitHealthDto(bool IsBare, string Head, long LooseObjects, string LooseSize, string PackFiles, string SizePack, string? FsckConnectivity);
+
 public record RepoSummary(
     string Owner,
     string Name,
@@ -71,11 +95,39 @@ public sealed class IssueRecord
     public List<IssueCommentRecord> Comments { get; set; } = [];
 }
 
+public sealed class PullRequestCommentRecord
+{
+    public int Id { get; set; }
+    public string Author { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class PullRequestRecord
+{
+    public int Id { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string State { get; set; } = "open"; // open | merged | closed
+    public string Author { get; set; } = string.Empty;
+    public string SourceBranch { get; set; } = string.Empty;
+    public string TargetBranch { get; set; } = string.Empty;
+    public string? SourceSha { get; set; }
+    public string? TargetSha { get; set; }
+    public string? MergedCommitSha { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? MergedAt { get; set; }
+    public DateTimeOffset? ClosedAt { get; set; }
+    public List<PullRequestCommentRecord> Comments { get; set; } = [];
+}
+
 public sealed class RepositoryMetadata
 {
     public string Description { get; set; } = string.Empty;
     public string DefaultBranch { get; set; } = string.Empty;
     public List<IssueRecord> Issues { get; set; } = [];
+    public List<PullRequestRecord> PullRequests { get; set; } = [];
 }
 
 public sealed partial class GitRepositoryService
@@ -96,6 +148,12 @@ public sealed partial class GitRepositoryService
     private readonly string _defaultAuthor;
     private readonly string _gitExecutable;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _metadataLocks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, SemaphoreSlim> _gitMutationLocks = new(StringComparer.OrdinalIgnoreCase);
+
+    private static readonly TimeSpan DefaultGitTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LongGitTimeout = TimeSpan.FromMinutes(2);
+    private const int MaxGitOutputChars = 2_000_000;
+    private const int MaxGitOutputBytes = 20_000_000;
 
     public GitRepositoryService(IConfiguration config, ILogger<GitRepositoryService> logger)
     {
@@ -122,7 +180,7 @@ public sealed partial class GitRepositoryService
 
     public string RootPath => _rootPath;
 
-    [GeneratedRegex(@"^[a-zA-Z0-9._/-]+$")]
+    [GeneratedRegex(@"^[a-zA-Z0-9._-]+$")]
     private static partial Regex SafeSegmentRegex();
 
     private void ValidateSegment(string value, string fieldName)
@@ -135,15 +193,42 @@ public sealed partial class GitRepositoryService
         }
     }
 
+    private void ValidateRepoName(string value, string fieldName)
+    {
+        _logger.LogDebug("Validating repo name '{FieldName}' with value '{Value}'.", fieldName, value);
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException($"Invalid {fieldName}.", fieldName);
+
+        var normalized = value.Replace('\\', '/').Trim('/');
+        if (string.IsNullOrWhiteSpace(normalized))
+            throw new ArgumentException($"Invalid {fieldName}.", fieldName);
+
+        var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length == 0)
+            throw new ArgumentException($"Invalid {fieldName}.", fieldName);
+
+        foreach (var seg in segments)
+            ValidateSegment(seg, fieldName);
+    }
+
     private string GetRepoPath(string owner, string name)
     {
         _logger.LogDebug("Resolving repository path for owner='{Owner}', name='{Name}'.", owner, name);
         ValidateSegment(owner, nameof(owner));
-        var cleanName = name.EndsWith(".git", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
-        ValidateSegment(cleanName, nameof(name));
 
-        var fullPath = Path.GetFullPath(Path.Combine(_rootPath, owner, $"{cleanName}.git"));
-        if (!fullPath.StartsWith(_rootPath + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        var cleanName = name.Replace('\\', '/').Trim();
+        if (cleanName.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+            cleanName = cleanName[..^4];
+        cleanName = cleanName.Trim('/');
+
+        ValidateRepoName(cleanName, nameof(name));
+
+        var rel = cleanName.Replace('/', Path.DirectorySeparatorChar);
+        var fullPath = Path.GetFullPath(Path.Combine(_rootPath, owner, rel + ".git"));
+        var rootWithSep = _rootPath.EndsWith(Path.DirectorySeparatorChar)
+            ? _rootPath
+            : _rootPath + Path.DirectorySeparatorChar;
+        if (!fullPath.StartsWith(rootWithSep, StringComparison.Ordinal))
         {
             _logger.LogWarning("Blocked path traversal attempt for owner='{Owner}', name='{Name}', resolved='{FullPath}'.", owner, name, fullPath);
             throw new UnauthorizedAccessException("Repository path escapes storage root.");
@@ -167,6 +252,18 @@ public sealed partial class GitRepositoryService
     private SemaphoreSlim GetMetadataLock(string repoPath) =>
         _metadataLocks.GetOrAdd(repoPath, _ => new SemaphoreSlim(1, 1));
 
+    private SemaphoreSlim GetGitMutationLock(string repoPath) =>
+        _gitMutationLocks.GetOrAdd(repoPath, _ => new SemaphoreSlim(1, 1));
+
+    private static void ValidateRefName(string value, string fieldName)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            throw new ArgumentException($"{fieldName} is required.", fieldName);
+        var v = value.Trim();
+        if (v.StartsWith('-') || v.Contains("..") || v.Contains("@{") || v.Contains('\\') || v.Any(char.IsControl) || v.Any(char.IsWhiteSpace))
+            throw new ArgumentException($"Invalid {fieldName}.", fieldName);
+    }
+
     private async Task<RepositoryMetadata> ReadMetadataAsync(string repoPath, CancellationToken ct)
     {
         var metaPath = GetMetadataPath(repoPath);
@@ -182,6 +279,18 @@ public sealed partial class GitRepositoryService
         foreach (var issue in metadata.Issues)
             issue.Comments ??= [];
 
+        metadata.PullRequests ??= [];
+        foreach (var pr in metadata.PullRequests)
+        {
+            pr.Comments ??= [];
+            pr.State = NormalizePullRequestStateOrDefault(pr.State);
+            pr.SourceBranch ??= string.Empty;
+            pr.TargetBranch ??= string.Empty;
+            pr.Title ??= string.Empty;
+            pr.Body ??= string.Empty;
+            pr.Author ??= string.Empty;
+        }
+
         return metadata;
     }
 
@@ -190,6 +299,10 @@ public sealed partial class GitRepositoryService
         metadata.Issues ??= [];
         foreach (var issue in metadata.Issues)
             issue.Comments ??= [];
+
+        metadata.PullRequests ??= [];
+        foreach (var pr in metadata.PullRequests)
+            pr.Comments ??= [];
 
         var metaPath = GetMetadataPath(repoPath);
         var tempPath = metaPath + ".tmp";
@@ -245,6 +358,55 @@ public sealed partial class GitRepositoryService
         var value = body?.Trim() ?? string.Empty;
         if (value.Length > MaxIssueBodyLength)
             throw new ArgumentException($"Issue body must be {MaxIssueBodyLength} characters or fewer.", nameof(body));
+
+        return value;
+    }
+
+    private static string NormalizePullRequestFilter(string? state)
+    {
+        if (string.IsNullOrWhiteSpace(state))
+            return "all";
+
+        var normalized = state.Trim().ToLowerInvariant();
+        if (normalized is not ("open" or "closed" or "merged" or "all"))
+            throw new ArgumentException("Pull request filter must be 'open', 'closed', 'merged', or 'all'.", nameof(state));
+
+        return normalized;
+    }
+
+    private static string NormalizePullRequestState(string state)
+    {
+        var normalized = state.Trim().ToLowerInvariant();
+        if (normalized is not ("open" or "closed" or "merged"))
+            throw new ArgumentException("Pull request state must be 'open', 'closed', or 'merged'.", nameof(state));
+
+        return normalized;
+    }
+
+    private static string NormalizePullRequestStateOrDefault(string? state)
+    {
+        if (string.IsNullOrWhiteSpace(state)) return "open";
+        var normalized = state.Trim().ToLowerInvariant();
+        return normalized is ("open" or "closed" or "merged") ? normalized : "open";
+    }
+
+    private static string NormalizePullRequestTitle(string? title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Pull request title is required.", nameof(title));
+
+        var value = title.Trim();
+        if (value.Length > MaxIssueTitleLength)
+            throw new ArgumentException($"Pull request title must be {MaxIssueTitleLength} characters or fewer.", nameof(title));
+
+        return value;
+    }
+
+    private static string NormalizePullRequestBody(string? body)
+    {
+        var value = body?.Trim() ?? string.Empty;
+        if (value.Length > MaxIssueBodyLength)
+            throw new ArgumentException($"Pull request body must be {MaxIssueBodyLength} characters or fewer.", nameof(body));
 
         return value;
     }
@@ -424,62 +586,299 @@ public sealed partial class GitRepositoryService
         }
     }
 
-    public async Task<string> MergeBranchIntoMasterAsync(string owner,string name, string sourceBranch,CancellationToken ct = default)
+    private async Task<string?> TryResolveBranchShaAsync(string repoPath, string branch, CancellationToken ct)
     {
-        var bareRepoPath = GetRepoPath(owner, name);
-        if (string.IsNullOrWhiteSpace(bareRepoPath) || !Directory.Exists(bareRepoPath))
-            throw new DirectoryNotFoundException($"Bare repository not found: {bareRepoPath}");
+        if (string.IsNullOrWhiteSpace(branch)) return null;
+        ValidateRefName(branch, nameof(branch));
+        var res = await RunGitAsync(repoPath, ["rev-parse", "--verify", $"refs/heads/{branch}^{{commit}}"], ct, readOnly: true);
+        if (res.ExitCode != 0) return null;
+        var sha = (res.StandardOutput ?? string.Empty).Trim();
+        return string.IsNullOrWhiteSpace(sha) ? null : sha;
+    }
 
-        if (string.IsNullOrWhiteSpace(sourceBranch))
-            throw new ArgumentException("Source branch is required.", nameof(sourceBranch));
+    public async Task<IReadOnlyList<PullRequestRecord>> GetPullRequestsAsync(string owner, string name, string? state = null, CancellationToken ct = default)
+    {
+        _logger.LogInformation("Step 1 (GetPullRequests): Reading PRs for '{Owner}/{Name}' with filter '{State}'.", owner, name, state ?? "all");
+        var repoPath = GetExistingRepoPath(owner, name);
+        var filter = NormalizePullRequestFilter(state);
+        var metadata = await ReadMetadataAsync(repoPath, ct);
 
-        // 1. Perform in-memory 3-way merge against master
-        var mergeResult = await RunGitAsync(bareRepoPath, ["merge-tree", "--write-tree", "master", sourceBranch],ct);
+        IEnumerable<PullRequestRecord> prs = metadata.PullRequests;
+        if (filter is "open" or "closed" or "merged")
+            prs = prs.Where(p => string.Equals(p.State, filter, StringComparison.OrdinalIgnoreCase));
+
+        var ordered = prs
+            .OrderByDescending(p => p.UpdatedAt)
+            .ThenByDescending(p => p.Id)
+            .ToList();
+
+        _logger.LogInformation("Step 2 (GetPullRequests): Returning {Count} PRs for '{Owner}/{Name}'.", ordered.Count, owner, name);
+        return ordered;
+    }
+
+    public async Task<PullRequestRecord> GetPullRequestAsync(string owner, string name, int prId, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        var metadata = await ReadMetadataAsync(repoPath, ct);
+        return metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+            ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+    }
+
+    public async Task<PullRequestRecord> CreatePullRequestAsync(string owner, string name, string? title, string? body, string? sourceBranch, string? targetBranch, string? author, CancellationToken ct = default)
+    {
+        _logger.LogInformation("Step 1 (CreatePullRequest): Creating PR for '{Owner}/{Name}'.", owner, name);
+        var repoPath = GetExistingRepoPath(owner, name);
+        var prTitle = NormalizePullRequestTitle(title);
+        var prBody = NormalizePullRequestBody(body);
+
+        if (string.IsNullOrWhiteSpace(sourceBranch)) throw new ArgumentException("Source branch is required.", nameof(sourceBranch));
+        if (string.IsNullOrWhiteSpace(targetBranch)) throw new ArgumentException("Target branch is required.", nameof(targetBranch));
+        var source = sourceBranch.Trim();
+        var target = targetBranch.Trim();
+        ValidateRefName(source, nameof(sourceBranch));
+        ValidateRefName(target, nameof(targetBranch));
+        if (string.Equals(source, target, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Source and target branches must differ.");
+
+        var branches = await GetBranchesAsync(owner, name, ct);
+        if (!branches.Contains(source, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"Source branch '{source}' was not found.", nameof(sourceBranch));
+        if (!branches.Contains(target, StringComparer.OrdinalIgnoreCase))
+            throw new ArgumentException($"Target branch '{target}' was not found.", nameof(targetBranch));
+
+        var sourceSha = await TryResolveBranchShaAsync(repoPath, source, ct);
+        var targetSha = await TryResolveBranchShaAsync(repoPath, target, ct);
+
+        var gate = GetMetadataLock(repoPath);
+        await gate.WaitAsync(ct);
+        try
+        {
+            var metadata = await ReadMetadataAsync(repoPath, ct);
+            var now = DateTimeOffset.UtcNow;
+            var pr = new PullRequestRecord
+            {
+                Id = metadata.PullRequests.Count == 0 ? 1 : metadata.PullRequests.Max(p => p.Id) + 1,
+                Title = prTitle,
+                Body = prBody,
+                State = "open",
+                Author = NormalizeAuthor(author),
+                SourceBranch = source,
+                TargetBranch = target,
+                SourceSha = sourceSha,
+                TargetSha = targetSha,
+                CreatedAt = now,
+                UpdatedAt = now,
+                Comments = []
+            };
+
+            metadata.PullRequests.Add(pr);
+            await WriteMetadataAsync(repoPath, metadata, ct);
+            _logger.LogInformation("Step 2 (CreatePullRequest): Created PR #{PrId} for '{Owner}/{Name}'.", pr.Id, owner, name);
+            return pr;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<PullRequestRecord> UpdatePullRequestAsync(string owner, string name, int prId, string? title, string? body, string? state, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        var gate = GetMetadataLock(repoPath);
+        await gate.WaitAsync(ct);
+        try
+        {
+            var metadata = await ReadMetadataAsync(repoPath, ct);
+            var pr = metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+                ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+
+            if (title is not null) pr.Title = NormalizePullRequestTitle(title);
+            if (body is not null) pr.Body = NormalizePullRequestBody(body);
+            if (state is not null)
+            {
+                var next = NormalizePullRequestState(state);
+                if (next == "merged")
+                    throw new ArgumentException("Pull request cannot be set to merged manually; use merge.", nameof(state));
+                if (pr.State == "merged")
+                    throw new InvalidOperationException("Merged pull requests cannot be reopened or closed.");
+                pr.State = next;
+                pr.ClosedAt = next == "closed" ? DateTimeOffset.UtcNow : null;
+                pr.MergedAt = null;
+                pr.MergedCommitSha = null;
+            }
+
+            pr.UpdatedAt = DateTimeOffset.UtcNow;
+            await WriteMetadataAsync(repoPath, metadata, ct);
+            return pr;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<IReadOnlyList<PullRequestCommentRecord>> GetPullRequestCommentsAsync(string owner, string name, int prId, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        var metadata = await ReadMetadataAsync(repoPath, ct);
+        var pr = metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+            ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+        return pr.Comments.OrderBy(c => c.CreatedAt).ThenBy(c => c.Id).ToList();
+    }
+
+    public async Task<PullRequestCommentRecord> AddPullRequestCommentAsync(string owner, string name, int prId, string? body, string? author, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        if (string.IsNullOrWhiteSpace(body)) throw new ArgumentException("Comment body is required.", nameof(body));
+        var commentBody = body.Trim();
+        if (commentBody.Length > MaxIssueBodyLength)
+            throw new ArgumentException($"Comment body must be {MaxIssueBodyLength} characters or fewer.", nameof(body));
+
+        var gate = GetMetadataLock(repoPath);
+        await gate.WaitAsync(ct);
+        try
+        {
+            var metadata = await ReadMetadataAsync(repoPath, ct);
+            var pr = metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+                ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+
+            var comment = new PullRequestCommentRecord
+            {
+                Id = pr.Comments.Count == 0 ? 1 : pr.Comments.Max(c => c.Id) + 1,
+                Author = NormalizeAuthor(author),
+                Body = commentBody,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+            pr.Comments.Add(comment);
+            pr.UpdatedAt = comment.CreatedAt;
+            await WriteMetadataAsync(repoPath, metadata, ct);
+            return comment;
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<PullRequestRecord> MergePullRequestAsync(string owner, string name, int prId, bool deleteSourceBranch = true, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+
+        // Read PR under metadata lock, but do git merge outside metadata lock (git has its own mutation lock).
+        PullRequestRecord snapshot;
+        var metaGate = GetMetadataLock(repoPath);
+        await metaGate.WaitAsync(ct);
+        try
+        {
+            var metadata = await ReadMetadataAsync(repoPath, ct);
+            var pr = metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+                ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+            if (string.Equals(pr.State, "merged", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Pull request #{prId} is already merged.");
+            if (string.Equals(pr.State, "closed", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Pull request #{prId} is closed. Reopen it before merging.");
+            if (string.IsNullOrWhiteSpace(pr.SourceBranch) || string.IsNullOrWhiteSpace(pr.TargetBranch))
+                throw new InvalidOperationException("Pull request branches are missing.");
+
+            // Refresh SHAs for traceability
+            pr.SourceSha = await TryResolveBranchShaAsync(repoPath, pr.SourceBranch, ct) ?? pr.SourceSha;
+            pr.TargetSha = await TryResolveBranchShaAsync(repoPath, pr.TargetBranch, ct) ?? pr.TargetSha;
+            await WriteMetadataAsync(repoPath, metadata, ct);
+            snapshot = new PullRequestRecord
+            {
+                Id = pr.Id,
+                SourceBranch = pr.SourceBranch,
+                TargetBranch = pr.TargetBranch,
+                State = pr.State
+            };
+        }
+        finally { metaGate.Release(); }
+
+        var mergedSha = await MergeBranchAsync(owner, name, snapshot.SourceBranch, snapshot.TargetBranch, deleteSourceBranch, ct);
+
+        await metaGate.WaitAsync(ct);
+        try
+        {
+            var metadata = await ReadMetadataAsync(repoPath, ct);
+            var pr = metadata.PullRequests.FirstOrDefault(p => p.Id == prId)
+                ?? throw new KeyNotFoundException($"Pull request #{prId} was not found in '{owner}/{name}'.");
+            pr.State = "merged";
+            pr.MergedCommitSha = mergedSha;
+            pr.MergedAt = DateTimeOffset.UtcNow;
+            pr.ClosedAt = null;
+            pr.UpdatedAt = pr.MergedAt.Value;
+            pr.SourceSha = await TryResolveBranchShaAsync(repoPath, pr.SourceBranch, ct) ?? pr.SourceSha;
+            // target branch ref now points at merge commit; keep targetSha as the merge commit for convenience
+            pr.TargetSha = mergedSha;
+            await WriteMetadataAsync(repoPath, metadata, ct);
+            return pr;
+        }
+        finally { metaGate.Release(); }
+    }
+
+    public async Task<string> PreviewMergeAsync(string owner, string name, string sourceBranch, string? targetBranch = null, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        ValidateRefName(sourceBranch, nameof(sourceBranch));
+        var target = string.IsNullOrWhiteSpace(targetBranch) ? "master" : targetBranch.Trim();
+        ValidateRefName(target, nameof(targetBranch));
+
+        var mergeResult = await RunGitAsync(repoPath, ["merge-tree", "--write-tree", target, sourceBranch], ct, timeout: LongGitTimeout, readOnly: true);
         if (mergeResult.ExitCode != 0)
+            throw new InvalidOperationException($"Merge preview failed: {mergeResult.StandardError}{mergeResult.StandardOutput}");
+        return mergeResult.StandardOutput.Trim();
+    }
+
+    public async Task<string> MergeBranchIntoMasterAsync(string owner, string name, string sourceBranch, CancellationToken ct = default)
+        => await MergeBranchAsync(owner, name, sourceBranch, "master", deleteSourceBranch: true, ct);
+
+    public async Task<string> MergeBranchAsync(string owner, string name, string sourceBranch, string targetBranch = "master", bool deleteSourceBranch = true, CancellationToken ct = default)
+    {
+        var bareRepoPath = GetExistingRepoPath(owner, name);
+        if (string.IsNullOrWhiteSpace(sourceBranch)) throw new ArgumentException("Source branch is required.", nameof(sourceBranch));
+        if (string.IsNullOrWhiteSpace(targetBranch)) throw new ArgumentException("Target branch is required.", nameof(targetBranch));
+        ValidateRefName(sourceBranch, nameof(sourceBranch));
+        ValidateRefName(targetBranch, nameof(targetBranch));
+        if (string.Equals(sourceBranch, targetBranch, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Source and target branches must differ.");
+
+        var gate = GetGitMutationLock(bareRepoPath);
+        await gate.WaitAsync(ct);
+        try
         {
-            throw new InvalidOperationException(
-                $"Merge conflict or error when merging '{sourceBranch}' into 'master'.\n" +
-                $"Output:\n{mergeResult.StandardOutput}\n{mergeResult.StandardError}");
+            var mergeResult = await RunGitAsync(bareRepoPath, ["merge-tree", "--write-tree", targetBranch, sourceBranch], ct, timeout: LongGitTimeout);
+            if (mergeResult.ExitCode != 0)
+            {
+                throw new InvalidOperationException(
+                    $"Merge conflict or error when merging '{sourceBranch}' into '{targetBranch}'.\n" +
+                    $"Output:\n{mergeResult.StandardOutput}\n{mergeResult.StandardError}");
+            }
+
+            string mergedTreeSha = mergeResult.StandardOutput.Trim();
+            if (string.IsNullOrEmpty(mergedTreeSha))
+                throw new InvalidOperationException("git merge-tree returned an empty tree SHA.");
+
+            string commitMessage = $"Merge {sourceBranch} into {targetBranch}";
+            var commitResult = await RunGitAsync(bareRepoPath, ["commit-tree", mergedTreeSha, "-p", targetBranch, "-p", sourceBranch, "-m", commitMessage], ct);
+            if (commitResult.ExitCode != 0)
+                throw new InvalidOperationException($"git commit-tree failed: {commitResult.StandardError}");
+
+            string newCommitSha = commitResult.StandardOutput.Trim();
+            if (string.IsNullOrEmpty(newCommitSha))
+                throw new InvalidOperationException("git commit-tree returned an empty commit SHA.");
+
+            var targetRef = $"refs/heads/{targetBranch}";
+            var updateRefResult = await RunGitAsync(bareRepoPath, ["update-ref", targetRef, newCommitSha], ct);
+            if (updateRefResult.ExitCode != 0)
+                throw new InvalidOperationException($"git update-ref failed: {updateRefResult.StandardError}");
+
+            if (deleteSourceBranch)
+            {
+                string sourceRef = $"refs/heads/{sourceBranch}";
+                var deleteRefResult = await RunGitAsync(bareRepoPath, ["update-ref", "-d", sourceRef], ct);
+                if (deleteRefResult.ExitCode != 0)
+                    throw new InvalidOperationException($"Merged into {targetBranch} ({newCommitSha}), but failed to delete '{sourceRef}': {deleteRefResult.StandardError}");
+            }
+
+            _logger.LogInformation("Merged '{Source}' into '{Target}' in '{RepoPath}' -> {Sha} (deletedSource={Deleted})", sourceBranch, targetBranch, bareRepoPath, newCommitSha, deleteSourceBranch);
+            return newCommitSha;
         }
-
-        string mergedTreeSha = mergeResult.StandardOutput.Trim();
-        if (string.IsNullOrEmpty(mergedTreeSha))
-            throw new InvalidOperationException("git merge-tree returned an empty tree SHA.");
-
-        // 2. Create a 2-parent merge commit
-        string commitMessage = $"Merge {sourceBranch} into master";
-        var commitResult = await RunGitAsync(bareRepoPath,["commit-tree",mergedTreeSha,"-p", "master","-p", sourceBranch,"-m", commitMessage],ct);
-
-        if (commitResult.ExitCode != 0)
+        finally
         {
-            throw new InvalidOperationException(
-                $"git commit-tree failed: {commitResult.StandardError}");
+            gate.Release();
         }
-
-        string newCommitSha = commitResult.StandardOutput.Trim();
-        if (string.IsNullOrEmpty(newCommitSha))
-            throw new InvalidOperationException("git commit-tree returned an empty commit SHA.");
-
-        // 3. Move refs/heads/master to the new merge commit
-        var updateRefResult = await RunGitAsync(bareRepoPath,["update-ref","refs/heads/master",newCommitSha],ct);
-
-        if (updateRefResult.ExitCode != 0)
-        {
-            throw new InvalidOperationException(
-                $"git update-ref failed: {updateRefResult.StandardError}");
-        }
-
-        // 4. Delete the merged source branch from the bare repository
-        string sourceRef = $"refs/heads/{sourceBranch}";
-        var deleteRefResult = await RunGitAsync(bareRepoPath,["update-ref","-d",sourceRef],ct);
-
-        if (deleteRefResult.ExitCode != 0)
-        {
-            throw new InvalidOperationException(
-                $"Merged into master ({newCommitSha}), but failed to delete '{sourceRef}': {deleteRefResult.StandardError}");
-        }
-
-        return newCommitSha;
     }
 
     
@@ -623,7 +1022,7 @@ public sealed partial class GitRepositoryService
         var repoPath = GetRepoPath(owner, name);
 
         _logger.LogInformation("Step 2 (GetBranches): Running 'git for-each-ref refs/heads' in '{RepoPath}'.", repoPath);
-        var res = await RunGitAsync(repoPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], ct);
+        var res = await RunGitAsync(repoPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], ct, readOnly: true);
         if (res.ExitCode != 0)
         {
             _logger.LogWarning("Step 3 (GetBranches): 'git for-each-ref' exited with {ExitCode}: {StdErr}", res.ExitCode, res.StandardError);
@@ -640,50 +1039,55 @@ public sealed partial class GitRepositoryService
     }
 
     public async Task<IReadOnlyList<CommitDto>> GetLogsAsync(string owner, string name, CancellationToken ct = default)
+        => await GetLogsAsync(owner, name, reference: null, maxCount: 200, skip: 0, path: null, ct);
+
+    public async Task<IReadOnlyList<CommitDto>> GetLogsAsync(
+        string owner,
+        string name,
+        string? reference,
+        int maxCount,
+        int skip,
+        string? path,
+        CancellationToken ct = default)
     {
-        _logger.LogInformation("Step 1 (GetLogs): Resolving repository for '{Owner}/{Name}'.", owner, name);
+        _logger.LogInformation("Step 1 (GetLogs): Resolving repository for '{Owner}/{Name}' ref='{Ref}' max={Max} skip={Skip} path='{Path}'.", owner, name, reference ?? "(all)", maxCount, skip, path ?? "");
         var repoPath = GetRepoPath(owner, name);
+        maxCount = Math.Clamp(maxCount <= 0 ? 200 : maxCount, 1, 1000);
+        skip = Math.Max(0, skip);
 
-        _logger.LogInformation("Step 2 (GetLogs): Running 'git log --all --stat' in '{RepoPath}'.", repoPath);
-        // %x1e starts each record, %x1f separates hash/date/message from the diffstat block.
-        var res = await RunGitAsync(
-            repoPath,
-            ["log", "--all", "--stat=200,160", "--format=%x1e%H%x1f%aI%x1f%B%x1f"],
-            ct);
+        var args = new List<string> { "log" };
+        if (string.IsNullOrWhiteSpace(reference)) args.Add("--all"); else { ValidateRefName(reference.Trim(), nameof(reference)); args.Add(reference.Trim()); }
+        args.Add($"--max-count={maxCount}");
+        if (skip > 0) args.Add($"--skip={skip}");
+        args.Add("--date=iso-strict");
+        args.Add("--stat=200,160");
+        args.Add("--format=%x1e%H%x1f%aI%x1f%B%x1f");
+        var cleanPath = NormalizeRepoSubPath(path);
+        if (!string.IsNullOrEmpty(cleanPath)) { args.Add("--"); args.Add(cleanPath); }
 
+        var res = await RunGitAsync(repoPath, args.ToArray(), ct, timeout: LongGitTimeout, readOnly: true);
         if (res.ExitCode != 0)
         {
-            _logger.LogWarning("Step 3 (GetLogs): 'git log --all --stat' exited with {ExitCode}: {StdErr}", res.ExitCode, res.StandardError);
+            _logger.LogWarning("Step 3 (GetLogs): git log exited with {ExitCode}: {StdErr}", res.ExitCode, res.StandardError);
             return [];
         }
 
         var commits = new List<CommitDto>();
-        string[] records = res.StandardOutput.Split('\x1e', StringSplitOptions.RemoveEmptyEntries);
-
-        foreach (string rawRecord in records)
+        foreach (string rawRecord in res.StandardOutput.Split('\x1e', StringSplitOptions.RemoveEmptyEntries))
         {
             string cleaned = rawRecord.TrimStart('\r', '\n');
-            if (string.IsNullOrEmpty(cleaned))
-                continue;
-
-            // Limit split to 4 parts: hash, date, message, diffstat.
+            if (string.IsNullOrEmpty(cleaned)) continue;
             string[] parts = cleaned.Split('\x1f', 4, StringSplitOptions.None);
-            if (parts.Length < 4)
-                continue;
-
+            if (parts.Length < 4) continue;
             var stats = parts[3].Trim('\r', '\n').TrimEnd();
-            var filesChanged = ParseStatCount(stats, @"(\d+) files? changed");
-            var insertions = ParseStatCount(stats, @"(\d+) insertions?\(\+\)");
-            var deletions = ParseStatCount(stats, @"(\d+) deletions?\(-\)");
-
             commits.Add(new CommitDto(
                 CommitId: parts[0].Trim(),
                 Date: DateTimeOffset.Parse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture),
                 Message: parts[2].Trim('\r', '\n').TrimEnd(),
                 Stats: stats,
-                FilesChanged: filesChanged,
-                Insertions: insertions,
-                Deletions: deletions));
+                FilesChanged: ParseStatCount(stats, @"(\d+) files? changed"),
+                Insertions: ParseStatCount(stats, @"(\d+) insertions?\(\+\)"),
+                Deletions: ParseStatCount(stats, @"(\d+) deletions?\(-\)")));
         }
 
         _logger.LogInformation("Step 3 (GetLogs): Found {Count} commits for '{Owner}/{Name}'.", commits.Count, owner, name);
@@ -715,7 +1119,9 @@ public sealed partial class GitRepositoryService
         var res = await RunGitAsync(
             repoPath,
             ["log", "--all", "--follow", "-p", "--format=%x1e%H%x1f%aI%x1f%s%x1f", "--", cleanPath],
-            ct);
+            ct,
+            timeout: LongGitTimeout,
+            readOnly: true);
 
         if (res.ExitCode != 0)
         {
@@ -758,7 +1164,7 @@ public sealed partial class GitRepositoryService
         var repoPath = GetExistingRepoPath(owner, name);
 
         _logger.LogInformation("Step 2 (GetCommitDetail): Running 'git show {CommitId}' in '{RepoPath}'.", commitId, repoPath);
-        var res = await RunGitAsync(repoPath, ["show", "--no-color", "--no-ext-diff", commitId], ct);
+        var res = await RunGitAsync(repoPath, ["show", "--no-color", "--no-ext-diff", "--format=commit %H%nAuthor: %an <%ae>%nDate: %aI%n%n    %s%n%b", commitId], ct, timeout: LongGitTimeout, readOnly: true);
 
         if (res.ExitCode != 0)
         {
@@ -766,8 +1172,8 @@ public sealed partial class GitRepositoryService
             return null;
         }
 
-        _logger.LogInformation("Step 3 (GetCommitDetail): Read {Chars} characters for commit '{CommitId}'.", res.StandardOutput.Length, commitId);
-        return new CommitDetailDto(commitId, res.StandardOutput.TrimEnd());
+        _logger.LogInformation("Step 3 (GetCommitDetail): Read {Chars} characters for commit '{CommitId}' (truncated={Truncated}).", res.StandardOutput.Length, commitId, res.Truncated);
+        return new CommitDetailDto(commitId, res.StandardOutput.TrimEnd(), res.Truncated);
     }
 
     public async Task<IReadOnlyList<TreeEntry>> GetTreeAsync(
@@ -784,7 +1190,7 @@ public sealed partial class GitRepositoryService
         var treeSpec = string.IsNullOrEmpty(cleanSubPath) ? targetRef : $"{targetRef}:{cleanSubPath}";
 
         _logger.LogInformation("Step 2 (GetTree): Running 'git ls-tree {TreeSpec}' in '{RepoPath}'.", treeSpec, repoPath);
-        var res = await RunGitAsync(repoPath, ["ls-tree", treeSpec], ct);
+        var res = await RunGitAsync(repoPath, ["ls-tree", treeSpec], ct, readOnly: true);
         if (res.ExitCode != 0)
         {
             _logger.LogInformation("Step 3 (GetTree): 'git ls-tree {TreeSpec}' returned exit code {ExitCode} (likely empty or unborn branch).", treeSpec, res.ExitCode);
@@ -833,7 +1239,7 @@ public sealed partial class GitRepositoryService
 
         var spec = $"{targetRef}:{cleanPath}";
         _logger.LogInformation("Step 2 (GetFile): Running 'git show {Spec}' in '{RepoPath}'.", spec, repoPath);
-        var res = await RunGitBytesAsync(repoPath, ["show", spec], ct);
+        var res = await RunGitBytesAsync(repoPath, ["show", spec], ct, readOnly: true);
         if (res.ExitCode != 0)
         {
             _logger.LogWarning("Step 3 (GetFile): 'git show {Spec}' failed with exit code {ExitCode}.", spec, res.ExitCode);
@@ -842,11 +1248,16 @@ public sealed partial class GitRepositoryService
 
         var sampleLen = Math.Min(res.StandardOutput.Length, 8000);
         var isBinary = res.StandardOutput.AsSpan(0, sampleLen).IndexOf((byte)0) >= 0;
-        _logger.LogInformation("Step 3 (GetFile): Read {Bytes} bytes for '{Spec}', isBinary={IsBinary}.", res.StandardOutput.Length, spec, isBinary);
+        _logger.LogInformation("Step 3 (GetFile): Read {Bytes} bytes for '{Spec}', isBinary={IsBinary}, truncated={Truncated}.", res.StandardOutput.Length, spec, isBinary, res.Truncated);
 
-        var text = isBinary
-            ? $"[Binary file: {res.StandardOutput.Length} bytes]"
-            : Encoding.UTF8.GetString(res.StandardOutput);
+        string text;
+        if (isBinary)
+            text = $"[Binary file: {res.StandardOutput.Length} bytes{(res.Truncated ? ", truncated" : "")}]";
+        else
+        {
+            text = Encoding.UTF8.GetString(res.StandardOutput);
+            if (res.Truncated) text += "\n[output truncated]";
+        }
 
         return new FileContentResult(cleanPath, targetRef, isBinary, text);
     }
@@ -857,7 +1268,7 @@ public sealed partial class GitRepositoryService
         _logger.LogInformation("Step 1 (HttpBackend): Received {Method} request for '{Path}{Query}'.", context.Request.Method, rawPath, context.Request.QueryString);
 
         var trimmed = rawPath.TrimStart('/');
-        var parts = trimmed.Split('/', 3, StringSplitOptions.RemoveEmptyEntries);
+        var parts = trimmed.Split('/', StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length < 3)
         {
             _logger.LogWarning("Step 2 (HttpBackend): Invalid Git HTTP path '{RawPath}'. Returning 404.", rawPath);
@@ -866,8 +1277,23 @@ public sealed partial class GitRepositoryService
         }
 
         var owner = parts[0];
-        var repoSegment = parts[1];
-        var subPath = "/" + parts[2];
+        var gitIndex = Array.FindIndex(parts, 1, p => p.EndsWith(".git", StringComparison.OrdinalIgnoreCase));
+        if (gitIndex < 1)
+        {
+            _logger.LogWarning("Step 2 (HttpBackend): Missing .git segment in '{RawPath}'. Returning 404.", rawPath);
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        var repoSegment = string.Join('/', parts.Skip(1).Take(gitIndex));
+        var restParts = parts.Skip(gitIndex + 1).ToArray();
+        if (restParts.Length == 0)
+        {
+            _logger.LogWarning("Step 2 (HttpBackend): Missing git service path in '{RawPath}'. Returning 404.", rawPath);
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        var subPath = "/" + string.Join('/', restParts);
 
         var repoPath = GetRepoPath(owner, repoSegment);
         if (!Directory.Exists(repoPath))
@@ -877,8 +1303,8 @@ public sealed partial class GitRepositoryService
             return;
         }
 
-        var pathInfo = $"/{owner}/{repoSegment}{subPath}";
-        _logger.LogInformation("Step 3 (HttpBackend): Configuring 'git http-backend' with PATH_INFO='{PathInfo}', GIT_PROJECT_ROOT='{RootPath}'.", pathInfo, _rootPath);
+        var pathInfo = context.Request.Path.Value ?? rawPath;
+        _logger.LogInformation("Step 3 (HttpBackend): Configuring 'git http-backend' with PATH_INFO='{PathInfo}', GIT_PROJECT_ROOT='{RootPath}' (repo='{Owner}/{Repo}').", pathInfo, _rootPath, owner, repoSegment);
 
         var psi = new ProcessStartInfo(_gitExecutable)
         {
@@ -984,12 +1410,17 @@ public sealed partial class GitRepositoryService
 
     private async Task<RepoSummary> BuildSummaryAsync(string repoPath, CancellationToken ct)
     {
-        var repoFolderName = Path.GetFileName(repoPath);
-        var name = repoFolderName.EndsWith(".git", StringComparison.OrdinalIgnoreCase)
-            ? repoFolderName[..^4]
-            : repoFolderName;
-        var owner = Path.GetFileName(Path.GetDirectoryName(repoPath)!)!;
-        var relativePath = Path.GetDirectoryName(Path.GetRelativePath(_rootPath,repoPath)!)?.Replace('\\', '/');
+        var relativeRepoPath = Path.GetRelativePath(_rootPath, repoPath).Replace('\\', '/');
+        // relativeRepoPath like "owner/name.git" or "owner/sub/name.git"
+        var relNoGit = relativeRepoPath.EndsWith(".git", StringComparison.OrdinalIgnoreCase)
+            ? relativeRepoPath[..^4]
+            : relativeRepoPath;
+        var relParts = relNoGit.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var owner = relParts.Length > 0 ? relParts[0] : Path.GetFileName(Path.GetDirectoryName(repoPath)!)!;
+        var name = relParts.Length > 1 ? string.Join('/', relParts.Skip(1)) : Path.GetFileName(repoPath);
+        if (name.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
+            name = name[..^4];
+        var relativePath = owner;
 
         var metadata = await ReadMetadataAsync(repoPath, ct);
         var description = metadata.Description ?? string.Empty;
@@ -1014,11 +1445,11 @@ public sealed partial class GitRepositoryService
 
     private async Task<string> DetectDefaultBranchAsync(string repoPath, CancellationToken ct)
     {
-        var headRes = await RunGitAsync(repoPath, ["symbolic-ref", "--short", "HEAD"], ct);
+        var headRes = await RunGitAsync(repoPath, ["symbolic-ref", "--short", "HEAD"], ct, readOnly: true);
         if (headRes.ExitCode == 0 && !string.IsNullOrWhiteSpace(headRes.StandardOutput))
             return headRes.StandardOutput.Trim();
 
-        var branchesRes = await RunGitAsync(repoPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], ct);
+        var branchesRes = await RunGitAsync(repoPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], ct, readOnly: true);
         var first = branchesRes.StandardOutput
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .FirstOrDefault();
@@ -1039,45 +1470,399 @@ public sealed partial class GitRepositoryService
         return string.Join("/", parts);
     }
 
-    private async Task<(int ExitCode, string StandardOutput, string StandardError)> RunGitAsync(
-        string workingDirectory, string[] args, CancellationToken ct)
+    public async Task<GitCompareResult> CompareAsync(string owner, string name, string @base, string head, CancellationToken ct = default)
     {
-        _logger.LogDebug("Executing git [{Args}] in '{WorkingDirectory}'.", string.Join(" ", args), workingDirectory);
-        var psi = CreateGitStartInfo(workingDirectory, args);
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start git process.");
-
-        var outTask = process.StandardOutput.ReadToEndAsync(ct);
-        var errTask = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-
-        var exitCode = process.ExitCode;
-        var stdOut = await outTask;
-        var stdErr = await errTask;
-        _logger.LogDebug("Git [{Args}] finished with exit code {ExitCode}.", string.Join(" ", args), exitCode);
-        return (exitCode, stdOut, stdErr);
+        var repoPath = GetExistingRepoPath(owner, name);
+        ValidateRefName(@base, nameof(@base));
+        ValidateRefName(head, nameof(head));
+        var range = $"{@base}..{head}";
+        var stat = await RunGitAsync(repoPath, ["diff", "--no-color", "--no-ext-diff", "--stat=200,160", range], ct, timeout: LongGitTimeout, readOnly: true);
+        if (stat.ExitCode != 0)
+        {
+            var msg = (stat.StandardError + stat.StandardOutput).Trim();
+            if (msg.Contains("unknown revision", StringComparison.OrdinalIgnoreCase) || msg.Contains("bad revision", StringComparison.OrdinalIgnoreCase))
+                return new GitCompareResult(@base, head, string.Empty, string.Empty, false);
+            throw new ArgumentException($"Unable to compare '{range}': {msg}");
+        }
+        var diff = await RunGitAsync(repoPath, ["diff", "--no-color", "--no-ext-diff", "--unified=3", range], ct, timeout: LongGitTimeout, readOnly: true);
+        if (diff.ExitCode != 0)
+        {
+            var msg = (diff.StandardError + diff.StandardOutput).Trim();
+            if (msg.Contains("unknown revision", StringComparison.OrdinalIgnoreCase) || msg.Contains("bad revision", StringComparison.OrdinalIgnoreCase))
+                return new GitCompareResult(@base, head, stat.StandardOutput.TrimEnd(), string.Empty, stat.Truncated);
+            throw new ArgumentException($"Unable to compare '{range}': {msg}");
+        }
+        return new GitCompareResult(@base, head, stat.StandardOutput.TrimEnd(), diff.StandardOutput.TrimEnd(), diff.Truncated || stat.Truncated);
     }
 
-    private async Task<(int ExitCode, byte[] StandardOutput, string StandardError)> RunGitBytesAsync(
-        string workingDirectory, string[] args, CancellationToken ct)
+    public async Task<IReadOnlyList<GitSearchHit>> SearchAsync(string owner, string name, string query, string? reference = null, int maxResults = 200, CancellationToken ct = default)
     {
-        _logger.LogDebug("Executing binary git [{Args}] in '{WorkingDirectory}'.", string.Join(" ", args), workingDirectory);
-        var psi = CreateGitStartInfo(workingDirectory, args);
+        if (string.IsNullOrWhiteSpace(query)) throw new ArgumentException("Search query is required.", nameof(query));
+        var repoPath = GetExistingRepoPath(owner, name);
+        var q = query.Trim();
+        if (q.StartsWith('-')) throw new ArgumentException("Search query may not start with '-'.", nameof(query));
+        maxResults = Math.Clamp(maxResults <= 0 ? 200 : maxResults, 1, 1000);
+        string targetRef = string.IsNullOrWhiteSpace(reference) ? await DetectDefaultBranchAsync(repoPath, ct) : reference.Trim();
+        ValidateRefName(targetRef, nameof(reference));
+        var res = await RunGitAsync(repoPath, ["grep", "-n", "-I", "--line-number", "--no-color", "-F", "-e", q, targetRef], ct, timeout: LongGitTimeout, readOnly: true);
+        if (res.ExitCode != 0 && string.IsNullOrWhiteSpace(res.StandardOutput)) return [];
+        var hits = new List<GitSearchHit>();
+        foreach (var line in res.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            // format: ref:path:line:text
+            var m = Regex.Match(line, @"^[^:]+:(?<path>.+?):(?<line>\d+):(?<text>.*)$");
+            if (!m.Success) continue;
+            hits.Add(new GitSearchHit(m.Groups["path"].Value, int.Parse(m.Groups["line"].Value), m.Groups["text"].Value.TrimEnd('\r')));
+            if (hits.Count >= maxResults) break;
+        }
+        return hits;
+    }
+
+    public async Task<IReadOnlyList<GitPickaxeHit>> PickaxeAsync(string owner, string name, string query, string? reference = null, int maxResults = 100, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(query)) throw new ArgumentException("Search query is required.", nameof(query));
+        var repoPath = GetExistingRepoPath(owner, name);
+        var q = query.Trim();
+        maxResults = Math.Clamp(maxResults <= 0 ? 100 : maxResults, 1, 500);
+        var args = new List<string> { "log" };
+        if (string.IsNullOrWhiteSpace(reference)) args.Add("--all"); else { ValidateRefName(reference.Trim(), nameof(reference)); args.Add(reference.Trim()); }
+        args.AddRange(["--format=%H%x1f%aI%x1f%s", $"-S{q}", $"-n{maxResults}"]);
+        var res = await RunGitAsync(repoPath, args.ToArray(), ct, timeout: LongGitTimeout, readOnly: true);
+        if (res.ExitCode != 0) return [];
+        var hits = new List<GitPickaxeHit>();
+        foreach (var line in res.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split('\x1f', 3);
+            if (parts.Length < 3) continue;
+            hits.Add(new GitPickaxeHit(parts[0].Trim(), DateTimeOffset.Parse(parts[1].Trim(), System.Globalization.CultureInfo.InvariantCulture), parts[2].TrimEnd()));
+        }
+        return hits;
+    }
+
+    public async Task<IReadOnlyList<GitBlameLine>> BlameAsync(string owner, string name, string filePath, string? reference = null, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        var cleanPath = NormalizeRepoSubPath(filePath);
+        if (string.IsNullOrEmpty(cleanPath)) throw new ArgumentException("File path is required.", nameof(filePath));
+        string targetRef = string.IsNullOrWhiteSpace(reference) ? await DetectDefaultBranchAsync(repoPath, ct) : reference.Trim();
+        ValidateRefName(targetRef, nameof(reference));
+        var res = await RunGitAsync(repoPath, ["blame", "--line-porcelain", targetRef, "--", cleanPath], ct, timeout: LongGitTimeout, readOnly: true);
+        if (res.ExitCode != 0) throw new ArgumentException($"Unable to blame '{cleanPath}': {res.StandardError}".Trim());
+        var lines = new List<GitBlameLine>();
+        string? sha = null; string author = ""; DateTimeOffset date = DateTimeOffset.MinValue; int finalLine = 0;
+        foreach (var raw in res.StandardOutput.Split('\n'))
+        {
+            var line = raw.TrimEnd('\r');
+            if (string.IsNullOrEmpty(line)) continue;
+            if (sha is null)
+            {
+                var m = Regex.Match(line, @"^([0-9a-f]{7,40})\s+\d+\s+(\d+)");
+                if (m.Success) { sha = m.Groups[1].Value; finalLine = int.Parse(m.Groups[2].Value); }
+                continue;
+            }
+            if (line.StartsWith("author ", StringComparison.Ordinal)) author = line[7..];
+            else if (line.StartsWith("author-time ", StringComparison.Ordinal) && long.TryParse(line[12..], out var ts)) date = DateTimeOffset.FromUnixTimeSeconds(ts);
+            else if (line.StartsWith('\t'))
+            {
+                lines.Add(new GitBlameLine(finalLine, sha, author, date, line[1..]));
+                sha = null; author = ""; date = DateTimeOffset.MinValue; finalLine = 0;
+            }
+        }
+        return lines;
+    }
+
+    public async Task<IReadOnlyList<GitTagDto>> GetTagsAsync(string owner, string name, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        // Use tab (%09) as separator (ref names cannot contain control chars). Include dereferenced fields for annotated tags.
+        const string fmt = "%(refname:short)%09%(*objectname:short)%09%(objectname:short)%09%(*creatordate:iso-strict)%09%(creatordate:iso-strict)%09%(*subject)%09%(subject)";
+        var res = await RunGitAsync(
+            repoPath,
+            ["for-each-ref", "--sort=-creatordate", $"--format={fmt}", "refs/tags"],
+            ct,
+            readOnly: true);
+
+        if (res.ExitCode != 0)
+        {
+            var err = (res.StandardError ?? string.Empty).Trim();
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(err) ? "git for-each-ref refs/tags failed." : err);
+        }
+
+        var tags = new List<GitTagDto>();
+        foreach (var raw in (res.StandardOutput ?? string.Empty).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var line = raw.TrimEnd('\r');
+            if (string.IsNullOrWhiteSpace(line)) continue;
+
+            // Prefer tab separator; fall back to unit separator for robustness.
+            var parts = line.Contains('\t') ? line.Split('\t') : line.Split('\x1f');
+            if (parts.Length < 1) continue;
+
+            var tagName = parts[0].Trim();
+            if (string.IsNullOrWhiteSpace(tagName)) continue;
+
+            string deref = parts.Length > 1 ? parts[1].Trim() : string.Empty;
+            string obj = parts.Length > 2 ? parts[2].Trim() : string.Empty;
+            string target = !string.IsNullOrWhiteSpace(deref) ? deref : obj;
+
+            // Defensive fallback for unexpected formats.
+            if (string.IsNullOrWhiteSpace(target) && parts.Length == 2)
+                target = parts[1].Trim();
+
+            DateTimeOffset? dt = null;
+            string dateRaw = parts.Length > 3 ? parts[3].Trim() : string.Empty;
+            if (string.IsNullOrWhiteSpace(dateRaw) && parts.Length > 4)
+                dateRaw = parts[4].Trim();
+            if (!string.IsNullOrWhiteSpace(dateRaw) && DateTimeOffset.TryParse(dateRaw, out var parsed))
+                dt = parsed;
+
+            // Prefer dereferenced (commit) subject, then tag subject; join remainder defensively.
+            string subject = string.Empty;
+            if (parts.Length > 6)
+                subject = string.Join("\t", parts.Skip(6)).Trim();
+            if (string.IsNullOrWhiteSpace(subject) && parts.Length > 5)
+                subject = parts[5].Trim();
+            if (string.IsNullOrWhiteSpace(subject) && parts.Length > 6)
+                subject = parts[6].Trim();
+
+            tags.Add(new GitTagDto(
+                tagName,
+                target,
+                string.IsNullOrWhiteSpace(subject) ? null : subject,
+                dt));
+        }
+
+        return tags;
+    }
+
+    public async Task<GitTagDto> CreateTagAsync(string owner, string name, string tagName, string? reference = null, string? message = null, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        ValidateRefName(tagName, nameof(tagName));
+
+        if (string.IsNullOrWhiteSpace(reference))
+            throw new ArgumentException("Commit hash (ref) is required to create a tag.", nameof(reference));
+
+        var target = reference.Trim();
+        if (!Regex.IsMatch(target, "^[0-9a-fA-F]{7,40}$"))
+            throw new ArgumentException("Commit hash must be a valid git commit SHA (7-40 hex characters).", nameof(reference));
+
+        var gate = GetGitMutationLock(repoPath);
+        await gate.WaitAsync(ct);
+        try
+        {
+            // Resolve/validate the commit exists in this repo.
+            var resolve = await RunGitAsync(repoPath, ["rev-parse", "--verify", $"{target}^{{commit}}"], ct, readOnly: true);
+            if (resolve.ExitCode != 0)
+            {
+                var err = (resolve.StandardError ?? string.Empty).Trim();
+                throw new ArgumentException(string.IsNullOrWhiteSpace(err)
+                    ? $"Commit '{target}' was not found in this repository."
+                    : $"Commit '{target}' was not found: {err}", nameof(reference));
+            }
+            var resolvedCommit = (resolve.StandardOutput ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(resolvedCommit))
+                resolvedCommit = target;
+
+            var args = new List<string> { "tag" };
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                args.Add("-a");
+                args.Add(tagName);
+                args.Add("-m");
+                args.Add(message.Trim());
+            }
+            else
+            {
+                args.Add(tagName);
+            }
+            args.Add(resolvedCommit);
+
+            var res = await RunGitAsync(repoPath, args.ToArray(), ct);
+            if (res.ExitCode != 0)
+            {
+                var err = (res.StandardError ?? string.Empty).Trim();
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(err) ? "git tag failed." : $"git tag failed: {err}");
+            }
+
+            var tags = await GetTagsAsync(owner, name, ct);
+            return tags.FirstOrDefault(t => string.Equals(t.Name, tagName, StringComparison.Ordinal))
+                ?? new GitTagDto(tagName, resolvedCommit, message, DateTimeOffset.UtcNow);
+        }
+        finally { gate.Release(); }
+    }
+
+    public async Task<GitHealthDto> GetHealthAsync(string owner, string name, bool runFsck, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        var isBare = (await RunGitAsync(repoPath, ["rev-parse", "--is-bare-repository"], ct, readOnly: true)).StandardOutput.Trim();
+        var head = (await RunGitAsync(repoPath, ["symbolic-ref", "--short", "HEAD"], ct, readOnly: true)).StandardOutput.Trim();
+        var count = await RunGitAsync(repoPath, ["count-objects", "-vH"], ct, readOnly: true);
+        string looseObjects = "", looseSize = "", packFiles = "", sizePack = "";
+        foreach (var line in count.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = line.Split(':', 2); if (p.Length != 2) continue;
+            var k = p[0].Trim(); var v = p[1].Trim();
+            if (k == "count") looseObjects = v; else if (k == "size") looseSize = v; else if (k == "in-pack") packFiles = v; else if (k == "size-pack") sizePack = v;
+        }
+        string? fsck = null;
+        if (runFsck)
+        {
+            var r = await RunGitAsync(repoPath, ["fsck", "--connectivity-only", "--no-progress"], ct, timeout: LongGitTimeout, readOnly: true);
+            fsck = (r.StandardOutput + "\n" + r.StandardError).Trim();
+            if (string.IsNullOrWhiteSpace(fsck)) fsck = r.ExitCode == 0 ? "ok" : $"exit {r.ExitCode}";
+        }
+        return new GitHealthDto(string.Equals(isBare, "true", StringComparison.OrdinalIgnoreCase), string.IsNullOrWhiteSpace(head) ? "(unknown)" : head, long.TryParse(looseObjects, out var lo) ? lo : 0, looseSize, packFiles, sizePack, fsck);
+    }
+
+    public async Task<byte[]> ArchiveZipAsync(string owner, string name, string? reference = null, CancellationToken ct = default)
+    {
+        var repoPath = GetExistingRepoPath(owner, name);
+        string targetRef = string.IsNullOrWhiteSpace(reference) ? await DetectDefaultBranchAsync(repoPath, ct) : reference.Trim();
+        ValidateRefName(targetRef, nameof(reference));
+        var res = await RunGitBytesAsync(repoPath, ["archive", "--format=zip", targetRef], ct, timeout: LongGitTimeout, maxBytes: 100_000_000, readOnly: true);
+        if (res.ExitCode != 0) throw new ArgumentException($"Unable to create archive for '{targetRef}': {res.StandardError}".Trim());
+        if (res.Truncated) throw new InvalidOperationException("Archive exceeded size limit.");
+        return res.StandardOutput;
+    }
+    private async Task<GitCommandResult> RunGitAsync(
+        string workingDirectory,
+        string[] args,
+        CancellationToken ct,
+        TimeSpan? timeout = null,
+        int maxOutputChars = MaxGitOutputChars,
+        bool readOnly = false)
+    {
+        var sw = Stopwatch.StartNew();
+        var effectiveTimeout = timeout ?? DefaultGitTimeout;
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(effectiveTimeout);
+
+        _logger.LogDebug("git start [{Args}] in '{WorkingDirectory}' (timeout {Timeout}s, readOnly={ReadOnly}).", string.Join(" ", args), workingDirectory, effectiveTimeout.TotalSeconds, readOnly);
+        var psi = CreateGitStartInfo(workingDirectory, args, readOnly);
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start git process.");
+
+        var stdOut = new StringBuilder();
+        var stdErr = new StringBuilder();
+        var outTruncated = false;
+        var errTruncated = false;
+
+        var outTask = ReadStreamCappedAsync(process.StandardOutput, stdOut, maxOutputChars, () => outTruncated = true, timeoutCts.Token);
+        var errTask = ReadStreamCappedAsync(process.StandardError, stdErr, 64_000, () => errTruncated = true, timeoutCts.Token);
+
+        try
+        {
+            await process.WaitForExitAsync(timeoutCts.Token);
+            await Task.WhenAll(outTask, errTask);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            TryKillProcess(process);
+            throw new TimeoutException($"git {args.FirstOrDefault() ?? "command"} timed out after {effectiveTimeout.TotalSeconds:0}s.");
+        }
+        catch (OperationCanceledException)
+        {
+            TryKillProcess(process);
+            throw;
+        }
+
+        sw.Stop();
+        if (outTruncated) stdOut.AppendLine().Append("[output truncated]");
+        if (errTruncated) stdErr.AppendLine().Append("[stderr truncated]");
+        _logger.LogDebug("git done [{Cmd}] exit={ExitCode} ms={Ms} truncated={Truncated}", args.FirstOrDefault() ?? "git", process.ExitCode, sw.ElapsedMilliseconds, outTruncated);
+        return new GitCommandResult(process.ExitCode, stdOut.ToString(), stdErr.ToString(), outTruncated, sw.Elapsed);
+    }
+
+    private async Task<(int ExitCode, byte[] StandardOutput, string StandardError, bool Truncated)> RunGitBytesAsync(
+        string workingDirectory,
+        string[] args,
+        CancellationToken ct,
+        TimeSpan? timeout = null,
+        int maxBytes = MaxGitOutputBytes,
+        bool readOnly = false)
+    {
+        var effectiveTimeout = timeout ?? LongGitTimeout;
+        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(effectiveTimeout);
+
+        _logger.LogDebug("git(bytes) start [{Args}] in '{WorkingDirectory}'.", string.Join(" ", args), workingDirectory);
+        var psi = CreateGitStartInfo(workingDirectory, args, readOnly);
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Failed to start git process.");
 
         using var ms = new MemoryStream();
-        var outTask = process.StandardOutput.BaseStream.CopyToAsync(ms, ct);
-        var errTask = process.StandardError.ReadToEndAsync(ct);
-        await process.WaitForExitAsync(ct);
-        await outTask;
+        var truncated = false;
+        var outTask = CopyStreamCappedAsync(process.StandardOutput.BaseStream, ms, maxBytes, () => truncated = true, timeoutCts.Token);
+        var errTask = process.StandardError.ReadToEndAsync(timeoutCts.Token);
+        try
+        {
+            await process.WaitForExitAsync(timeoutCts.Token);
+            await outTask;
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            TryKillProcess(process);
+            throw new TimeoutException($"git {args.FirstOrDefault() ?? "command"} timed out after {effectiveTimeout.TotalSeconds:0}s.");
+        }
+        catch (OperationCanceledException)
+        {
+            TryKillProcess(process);
+            throw;
+        }
 
-        var exitCode = process.ExitCode;
-        var bytes = ms.ToArray();
         var stdErr = await errTask;
-        _logger.LogDebug("Binary git [{Args}] finished with exit code {ExitCode}, {Bytes} bytes.", string.Join(" ", args), exitCode, bytes.Length);
-        return (exitCode, bytes, stdErr);
+        _logger.LogDebug("git(bytes) done [{Cmd}] exit={ExitCode} bytes={Bytes} truncated={Truncated}", args.FirstOrDefault() ?? "git", process.ExitCode, ms.Length, truncated);
+        return (process.ExitCode, ms.ToArray(), stdErr, truncated);
     }
 
-    private ProcessStartInfo CreateGitStartInfo(string workingDirectory, string[] args)
+    private static async Task ReadStreamCappedAsync(StreamReader reader, StringBuilder target, int maxChars, Action markTruncated, CancellationToken ct)
+    {
+        var buffer = new char[8192];
+        while (true)
+        {
+            var read = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length), ct);
+            if (read <= 0) break;
+            var remaining = maxChars - target.Length;
+            if (remaining <= 0)
+            {
+                markTruncated();
+                // drain to let process exit
+                while (await reader.ReadAsync(buffer.AsMemory(0, buffer.Length), ct) > 0) { markTruncated(); }
+                break;
+            }
+            target.Append(buffer, 0, Math.Min(read, remaining));
+            if (read > remaining) markTruncated();
+        }
+    }
+
+    private static async Task CopyStreamCappedAsync(Stream source, MemoryStream target, int maxBytes, Action markTruncated, CancellationToken ct)
+    {
+        var buffer = new byte[81920];
+        while (true)
+        {
+            var read = await source.ReadAsync(buffer.AsMemory(0, buffer.Length), ct);
+            if (read <= 0) break;
+            var remaining = maxBytes - (int)target.Length;
+            if (remaining <= 0)
+            {
+                markTruncated();
+                while (await source.ReadAsync(buffer.AsMemory(0, buffer.Length), ct) > 0) { markTruncated(); }
+                break;
+            }
+            target.Write(buffer, 0, Math.Min(read, remaining));
+            if (read > remaining) markTruncated();
+        }
+    }
+
+    private static void TryKillProcess(Process process)
+    {
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch { }
+    }
+
+    private ProcessStartInfo CreateGitStartInfo(string workingDirectory, string[] args, bool readOnly = false)
     {
         var psi = new ProcessStartInfo(_gitExecutable)
         {
@@ -1089,6 +1874,8 @@ public sealed partial class GitRepositoryService
         };
         foreach (var arg in args)
             psi.ArgumentList.Add(arg);
+        psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        psi.Environment["GIT_OPTIONAL_LOCKS"] = readOnly ? "1" : "0";
         return psi;
     }
 }
