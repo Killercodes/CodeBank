@@ -6,151 +6,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Repository Browser - LocalGitHub</title>
   <link rel="stylesheet" href="style.css">
-  <style>
-    /*.bar { 
-        display: flex; gap: 0.5rem; margin-bottom: 0.85rem; flex-wrap: wrap; align-items: center; 
-    }*/
-    /*
-    select, button {
-      padding: 0.45rem 0.7rem;
-      border: 1px solid var(--btn-border);
-      border-radius: 6px;
-      font-size: 0.9rem;
-      background: var(--btn-bg);
-      color: var(--fg);
-    }
-    */
-    /*button { cursor: pointer; font-weight: 500; }*/
-
-    /*
-    button.primary, button.primary:hover  {
-      background: var(--accent);
-      color: var(--accent-fg);
-      border-color: var(--accent);
-    }*/
-
-    /*
-    button:hover {
-      background: var(--bg-hover);
-    }
-    */
-
-    /*.meta { color: var(--fg-muted); font-size: 0.85rem; overflow-wrap: anywhere; }*/
-    .split-layout {
-      display: flex;
-      align-items: stretch;
-      gap: 0;
-      margin-top: 0.75rem;
-      min-height: 560px;
-      width: 100%;
-    }
-
-    @media (max-width: 800px) {
-      .split-layout {
-        flex-direction: column;
-        gap: 0.75rem;
-        min-height: auto;
-      }
-
-      .splitter {
-        display: none;
-      }
-
-      .tree-panel,
-      .viewer-panel {
-        width: 100% !important;
-        min-width: 0 !important;
-        flex: none !important;
-      }
-    }
-
-    .tree-panel {
-      width: 360px;
-      min-width: 200px;
-      max-width: 75vw;
-      flex-shrink: 0;
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      border-radius: 8px;
-      padding: 0.75rem;
-      overflow: auto;
-    }
-
-    .tree-item {
-      padding: 0.245rem 0.255rem;
-    }
-
-    .splitter {
-      width: 10px;
-      cursor: col-resize;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      user-select: none;
-      touch-action: none;
-    }
-
-    .splitter::after {
-      content: "";
-      width: 2px;
-      height: 44px;
-      border-radius: 2px;
-      background: var(--border);
-      transition: background 0.15s ease;
-    }
-
-    .splitter:hover::after,
-    .splitter.dragging::after {
-      background: var(--tok-keyword);
-    }
-
-    .viewer-panel {
-      flex: 1 1 auto;
-      min-width: 240px;
-      border: 1px solid var(--border);
-      background: var(--bg-subtle);
-      border-radius: 8px;
-      padding: 0.75rem;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .entry {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.6rem;
-      /*padding: 0.45rem 0.55rem;*/
-
-      border-bottom: 1px solid var(--border);
-      cursor: pointer;
-      border-radius: 4px;
-    }
-
-    .entry-name {
-      flex: 1 1 auto;
-      min-width: 0;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-      line-height: 1.35;
-      padding: 10px 10px;
-    }
-
-    .entry-type {
-      flex-shrink: 0;
-    }
-
-    .entry:last-child {
-      border-bottom: none;
-    }
-
-    .entry:hover {
-      background: var(--bg-hover);
-    }
-  </style>
-
 </head>
 
 <body>
@@ -161,7 +16,7 @@
         <symbol xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" id="svgrepo-452210">
           <path
             d="M2.58536 17.4132C1.80488 16.6327 1.80488 15.3673 2.58536 14.5868L14.5868 2.58536C15.3673 1.80488 16.6327 1.80488 17.4132 2.58536L29.4146 14.5868C30.1951 15.3673 30.1951 16.6327 29.4146 17.4132L17.4132 29.4146C16.6327 30.1951 15.3673 30.1951 14.5868 29.4146L2.58536 17.4132Z"
-            fill="#EE513B" />
+            fill="var(--git-brand)" />
           <path
             d="M12.1489 5.06152L10.9336 6.27686L14.0725 9.41577C13.9455 9.68819 13.8746 9.99201 13.8746 10.3124C13.8746 11.222 14.4461 11.9981 15.2496 12.3012V19.9798C14.4461 20.2829 13.8746 21.059 13.8746 21.9686C13.8746 23.1422 14.826 24.0936 15.9996 24.0936C17.1732 24.0936 18.1246 23.1422 18.1246 21.9686C18.1246 21.144 17.6549 20.429 16.9684 20.0768V12.3117L19.9689 15.3122C19.8481 15.5791 19.7809 15.8754 19.7809 16.1874C19.7809 17.361 20.7323 18.3124 21.9059 18.3124C23.0795 18.3124 24.0309 17.361 24.0309 16.1874C24.0309 15.0138 23.0795 14.0624 21.9059 14.0624C21.6778 14.0624 21.4582 14.0983 21.2522 14.1648L18.0297 10.9423C18.0914 10.7433 18.1246 10.5317 18.1246 10.3124C18.1246 9.13878 17.1732 8.18738 15.9996 8.18738C15.7803 8.18738 15.5688 8.22061 15.3697 8.2823L12.1489 5.06152Z"
             fill="white" />
@@ -178,16 +33,7 @@
     <div class="bar">
       <label for="branchSelect" class="meta" >Branch:</label>
       <select style="min-width:500px;" id="branchSelect"></select>
-      <label style="margin-left:50px;" for="langSelect" class="meta">Syntax:</label>
-      <select style="min-width:50px;" id="langSelect">
-        <option value="auto">Auto Detect</option>
-        <option value="javascript">JavaScript</option>
-        <option value="python">Python</option>
-        <option value="c">C</option>
-        <option value="cpp">C++</option>
-        <option value="csharp">C#</option>
-        <option value="none">Plain Text</option>
-      </select>
+
       <span id="cloneUrlDisplay" style="display:none;" class="meta">Create Pull Request</span>
       <!--button type="button" style="margin-left:50px;" class="primary" id="backBtn">← All Repositories</button-->
     </div>
@@ -209,6 +55,11 @@
       <button type="button" class="tab active" id="tab-code" data-tab="code" role="tab" aria-selected="true" aria-controls="panel-code">Code</button>
       <button type="button" class="tab" id="tab-commits" data-tab="commits" role="tab" aria-selected="false" aria-controls="panel-commits" tabindex="-1">Commits <span class="tab-count" id="commitCount"></span></button>
       <button type="button" class="tab" id="tab-issues" data-tab="issues" role="tab" aria-selected="false" aria-controls="panel-issues" tabindex="-1">Issues <span class="tab-count" id="issueCount"></span></button>
+      <button type="button" class="tab" id="tab-pulls" data-tab="pulls" role="tab" aria-selected="false" aria-controls="panel-pulls" tabindex="-1">Pull requests <span class="tab-count" id="prCount"></span></button>
+      <button type="button" class="tab" id="tab-search" data-tab="search" role="tab" aria-selected="false" aria-controls="panel-search" tabindex="-1">Search</button>
+      <button type="button" class="tab" id="tab-tags" data-tab="tags" role="tab" aria-selected="false" aria-controls="panel-tags" tabindex="-1">Tags</button>
+      <button type="button" class="tab" id="tab-tools" data-tab="tools" role="tab" aria-selected="false" aria-controls="panel-tools" tabindex="-1">Tools</button>
+      
     </nav>
 
     <section class="tab-panel active" id="panel-code" role="tabpanel" aria-labelledby="tab-code">
@@ -218,9 +69,29 @@
         <div class="viewer-panel">
           <div class="viewer-head">
             <div id="fileHeader" class="meta">Select a file to view its contents</div>
-            <button type="button" id="fileHistoryToggle" class="ghost" hidden>History</button>
+            <div class="bar" style="margin:0; gap:0.4rem;">
+              <label style="margin-left:50px;" for="langSelect" class="meta">Syntax:</label>
+                <select style="min-width:50px;" id="langSelect">
+                  <option value="auto">Auto Detect</option>
+                  <option value="javascript">JavaScript</option>
+                  <option value="python">Python</option>
+                  <option value="c">C</option>
+                  <option value="cpp">C++</option>
+                  <option value="csharp">C#</option>
+                  <option value="none">Plain Text</option>
+                </select>
+              <button type="button" id="fileBlameToggle" class="ghost" hidden>Blame</button>
+              <button type="button" id="fileHistoryToggle" class="ghost" hidden>History</button>
+            </div>
           </div>
           <pre id="code" data-lang="javascript"></pre>
+          <section id="fileBlame" class="file-history" hidden>
+            <div class="panel-toolbar">
+              <span id="fileBlameSummary" class="meta">Blame</span>
+              <button type="button" id="fileBlameClose">Close</button>
+            </div>
+            <div id="fileBlameList" class="blame-list"></div>
+          </section>
           <section id="fileHistory" class="file-history" hidden>
             <div class="panel-toolbar">
               <span id="fileHistorySummary" class="meta">File history</span>
@@ -233,11 +104,60 @@
     </section>
 
     <section class="tab-panel" id="panel-commits" role="tabpanel" aria-labelledby="tab-commits" hidden>
-      <div class="panel-toolbar">
-        <span class="meta" id="commitSummary">All commits across branches</span>
-        <button type="button" id="refreshCommitsBtn">Refresh</button>
+      <div class="panel-toolbar wrap">
+        <h2 class="section-title">Commits</h2>
+        <div class="panel-toolbar-actions commit-toolbar">
+          <label class="inline-label" for="commitRef">Ref</label>
+          <select id="commitRef"><option value="">All branches</option></select>
+          <span class="meta" id="commitSummary">No commits loaded</span>
+          <button type="button" id="refreshCommitsBtn">Refresh</button>
+        </div>
       </div>
       <div id="commitList" class="commit-list"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+      <div class="panel-toolbar wrap">
+        <input id="searchQuery" placeholder="Search code or history..." style="min-width:260px; flex:1 1 260px;" />
+        <select id="searchMode"><option value="code">Code (grep)</option><option value="history">History (pickaxe)</option></select>
+        <select id="searchRef"><option value="">Default branch</option></select>
+        <input id="searchMax" type="number" min="1" max="1000" value="200" style="width:90px;" title="Max results" />
+        <button type="button" class="primary" id="searchBtn">Search</button>
+      </div>
+      <div id="searchResults" class="search-results"><div class="meta">Search repository content (git grep) or history (-S pickaxe).</div></div>
+    </section>
+
+    <section class="tab-panel" id="panel-tags" role="tabpanel" aria-labelledby="tab-tags" hidden>
+      <div class="panel-toolbar wrap">
+        <span class="meta" id="tagSummary">Tags</span>
+        <div class="bar" style="margin-left:auto;">
+          <button type="button" id="downloadZipBtn">Download zip (current ref)</button>
+          <button type="button" id="refreshTagsBtn">Refresh</button>
+        </div>
+      </div>
+      <div id="tagCreateBox" class="issue-create" style="margin-bottom:0.75rem;">
+        <div class="meta" style="margin-bottom:0.5rem;">Create tag (god mode). Commit hash is required.</div>
+        <div class="panel-toolbar wrap">
+          <input id="tagName" placeholder="Tag name (e.g. v1.0.0)" style="min-width:180px;" />
+          <input id="tagRef" placeholder="Commit hash (required, e.g. a1b2c3d)" style="min-width:240px;" required />
+          <input id="tagMessage" placeholder="Message (optional, annotated tag)" style="min-width:260px; flex:1 1 220px;" />
+          <button type="button" class="primary" id="createTagBtn">Create tag</button>
+        </div>
+      </div>
+      <div id="tagList" class="commit-list"></div>
+    </section>
+
+    <section class="tab-panel" id="panel-tools" role="tabpanel" aria-labelledby="tab-tools" hidden>
+      <div class="tool-grid">
+        <section class="tool-card">
+          <div class="panel-toolbar wrap">
+            <strong>Repository health</strong>
+            <button type="button" id="healthBtn">Run health check</button>
+            <button type="button" id="healthFsckBtn">Run with fsck</button>
+          </div>
+          <pre id="healthResult" class="tool-pre meta">No health check run yet.</pre>
+        </section>
+      </div>
     </section>
 
     <section class="tab-panel" id="panel-issues" role="tabpanel" aria-labelledby="tab-issues" hidden>
@@ -264,14 +184,46 @@
       <div id="issueDetail" class="issue-detail" hidden></div>
       <div id="issueList" class="issue-list"></div>
     </section>
+
+    <section class="tab-panel" id="panel-pulls" role="tabpanel" aria-labelledby="tab-pulls" hidden>
+      <div class="panel-toolbar">
+        <div class="segmented" id="prFilter" role="group" aria-label="Filter pull requests">
+          <button type="button" class="active" data-state="open">Open</button>
+          <button type="button" data-state="merged">Merged</button>
+          <button type="button" data-state="closed">Closed</button>
+          <button type="button" data-state="all">All</button>
+        </div>
+        <button type="button" class="primary" id="newPrBtn">New pull request</button>
+      </div>
+
+      <div id="prCreate" class="issue-create">
+        <label class="field-label" for="prTitle">Title</label>
+        <input id="prTitle" maxlength="200" placeholder="Short, descriptive title" />
+        <div class="panel-toolbar wrap" style="margin:0.5rem 0;">
+          <label class="meta">Source <select id="prSource"></select></label>
+          <label class="meta">Target <select id="prTarget"></select></label>
+          <span class="meta" id="prCreateHint"></span>
+        </div>
+        <label class="field-label" for="prBody">Description</label>
+        <textarea id="prBody" rows="6" maxlength="100000" placeholder="What does this change? (optional)"></textarea>
+        <div class="bar">
+          <button type="button" class="primary" id="prSubmitBtn">Create pull request</button>
+          <button type="button" id="prCancelBtn">Cancel</button>
+        </div>
+      </div>
+
+      <div id="prDetail" class="issue-detail" hidden></div>
+      <div id="prList" class="issue-list"></div>
+    </section>
   </main>
 
   <footer>
     <span>CodeBank 2026</span>
     <span>PoweredBy killercodes.github.io</span>
-    <span class="linkButton" id="themeBtn">🔆<!--button type="button" id="themeBtn">Dark Theme</button--></span>
+    <span class="linkButton" id="themeBtn">Theme</span>
   </footer>
 
+  <script src="theme.js"></script>
   <script>
     const LANGUAGE_KEYWORDS = {
       javascript: [
@@ -414,26 +366,11 @@
     const initialBranch = params.get("branch") || "main";
     const isGod = params.get("god") === "true";
 
-    const cloneUrl = `${window.location.origin}/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}.git`;
+    const cloneUrl = `${window.location.origin}/${encodeURIComponent(owner)}/${String(repoName || "").split("/").map(encodeURIComponent).join("/")}.git`;
     let currentFilePath = "";
     let currentFileContent = "";
 
-    function applyTheme(theme) {
-      const normalized = theme === "dark" ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", normalized);
-      try { localStorage.setItem("gh-theme", normalized); } catch (_) { }
-      document.getElementById("themeBtn").textContent =
-        normalized === "dark" ? "Theme: Light" : "Theme: Dark";
-    }
-
-    function getSavedTheme() {
-      try { return localStorage.getItem("gh-theme") || "light"; } catch (_) { return "light"; }
-    }
-
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute("data-theme") || "light";
-      applyTheme(current === "dark" ? "light" : "dark");
-    }
+    // Theme switching is handled by theme.js (initTheme).
 
     function initSplitter() {
       const layout = document.getElementById("splitLayout");
@@ -502,6 +439,18 @@
       return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
     }
 
+    function formatCommitDate(value) {
+      if (!value) return "";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value);
+      return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+    }
+
+    function shortSha(value) {
+      const s = String(value ?? "").trim();
+      return s ? s.slice(0, 7) : "";
+    }
+
     async function copyText(text) {
       try {
         await navigator.clipboard.writeText(text);
@@ -515,12 +464,16 @@
       }
     }
 
-    const TAB_NAMES = ["code", "commits", "issues"];
+    const TAB_NAMES = ["code", "commits", "search", "tags", "tools", "issues", "pulls"];
     let activeTab = "code";
     let commitsLoaded = false;
     let issuesLoaded = false;
     let issuesCache = [];
     let issueFilter = "open";
+    let pullsLoaded = false;
+    let pullsCache = [];
+    let prFilter = "open";
+    let tagsLoaded = false;
 
     function setActiveTab(tab, updateUrl = true) {
       if (!TAB_NAMES.includes(tab)) tab = "code";
@@ -546,7 +499,11 @@
       }
 
       if (tab === "commits") loadCommits();
+      if (tab === "search") ensureSearchRefs();
+      if (tab === "tags") loadTags();
+      if (tab === "tools") ensureToolRefs();
       if (tab === "issues") loadIssues();
+      if (tab === "pulls") { ensurePrRefs().catch(() => {}); loadPullRequests(); }
     }
 
     function initTabs() {
@@ -570,19 +527,38 @@
 
       const list = document.getElementById("commitList");
       const summary = document.getElementById("commitSummary");
-      list.innerHTML = '<div class="meta">Loading commits…</div>';
+      const ref = document.getElementById("commitRef")?.value || "";
+      const pageSize = 200;
+      const maxTotal = 5000;
+
+      list.innerHTML = '<div class="meta">Loading commits...</div>';
+      summary.textContent = "Loading commits...";
 
       try {
-        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const commits = await res.json();
-        commitsLoaded = true;
+        const commits = [];
+        let skip = 0;
+        while (skip < maxTotal) {
+          const qs = new URLSearchParams({ max: String(pageSize), skip: String(skip) });
+          if (ref) qs.set("ref", ref);
+          const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits?${qs.toString()}`);
+          const data = await res.json().catch(() => []);
+          if (!res.ok) throw new Error((data && data.error) || `HTTP ${res.status}`);
+          const page = Array.isArray(data) ? data : [];
+          commits.push(...page);
+          summary.textContent = `Loaded ${commits.length} commit${commits.length === 1 ? "" : "s"}...`;
+          if (page.length < pageSize) break;
+          skip += page.length;
+        }
 
-        document.getElementById("commitCount").textContent = commits.length ? String(commits.length) : "";
-        summary.textContent = `${commits.length} commit${commits.length === 1 ? "" : "s"} across all branches`;
+        commitsLoaded = true;
+        document.getElementById("commitCount").textContent = String(commits.length);
+        const refLabel = ref ? `on ${esc(ref)}` : "across all branches";
+        summary.textContent = commits.length
+          ? `${commits.length} commit${commits.length === 1 ? "" : "s"} ${refLabel}`
+          : `No commits ${refLabel}`;
 
         if (!commits.length) {
-          list.innerHTML = '<div class="meta">No commits yet. Push to this repository to see history.</div>';
+          list.innerHTML = '<div class="meta">No commits found for this ref. Push to this repository or choose another ref.</div>';
           return;
         }
 
@@ -617,7 +593,7 @@
           const diffBlock = statLines.length
             ? `
                 <details class="commit-diffstat">
-                  <summary>${filesChanged} ${fileWord} changed <span class="commit-add">+${insertions}</span> <span class="commit-del">−${deletions}</span></summary>
+                  <summary>${filesChanged} ${fileWord} changed <span class="commit-add">+${insertions}</span> <span class="commit-del">-${deletions}</span></summary>
                   <div class="commit-stat">${statRows}</div>
                 </details>
               `
@@ -647,8 +623,334 @@
 
     function updateIssueCount() {
       const openCount = issuesCache.filter((issue) => issue.state === "open").length;
-      document.getElementById("issueCount").textContent = openCount ? String(openCount) : "";
-      document.getElementById("tab-issues").title = `${openCount} open issue${openCount === 1 ? "" : "s"}`;
+      document.getElementById("issueCount").textContent = String(openCount);
+    }
+
+    function updatePrCount() {
+      const openCount = pullsCache.filter((pr) => pr.state === "open").length;
+      document.getElementById("prCount").textContent = String(openCount);
+    }
+
+    function prStateLabel(state) {
+      const s = String(state || "open").toLowerCase();
+      if (s === "merged") return "Merged";
+      if (s === "closed") return "Closed";
+      return "Open";
+    }
+
+    function renderPrCard(pr) {
+      const state = String(pr.state || "open").toLowerCase();
+      const commentCount = (pr.comments || []).length;
+      return `
+        <article class="issue-card" data-pr-id="${pr.id}">
+          <div class="issue-card-main">
+            <div class="issue-title-row">
+              <span class="issue-state ${esc(state)}">${esc(prStateLabel(state))}</span>
+              <span class="issue-title">#${pr.id} ${esc(pr.title)}</span>
+            </div>
+            <div class="pr-meta-line">
+              <span>${esc(pr.author || "mo")} opened ${esc(formatDate(pr.createdAt))}</span>
+              <span class="pr-branch">${esc(pr.sourceBranch || "?")}</span>
+              <span class="meta">-></span>
+              <span class="pr-branch">${esc(pr.targetBranch || "?")}</span>
+              <span>${commentCount} comment${commentCount === 1 ? "" : "s"}</span>
+            </div>
+          </div>
+          <button type="button" class="issue-view-btn pr-view-btn" data-id="${pr.id}">View</button>
+        </article>
+      `;
+    }
+
+    function setPrFilter(state) {
+      prFilter = state;
+      document.querySelectorAll("#prFilter button[data-state]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.state === state);
+      });
+    }
+
+    function renderPrList() {
+      const list = document.getElementById("prList");
+      const filtered = pullsCache.filter((pr) => prFilter === "all" || pr.state === prFilter);
+      if (!filtered.length) {
+        list.innerHTML = `<div class="meta">No ${esc(prFilter)} pull requests.</div>`;
+        return;
+      }
+      list.innerHTML = filtered.map(renderPrCard).join("");
+    }
+
+    function closePrDetail() {
+      const detail = document.getElementById("prDetail");
+      detail.hidden = true;
+      detail.innerHTML = "";
+      document.getElementById("prList").hidden = false;
+    }
+
+    function closePrCreate() {
+      const box = document.getElementById("prCreate");
+      if (!box) return;
+      box.classList.remove("open");
+      document.getElementById("prTitle").value = "";
+      document.getElementById("prBody").value = "";
+      const hint = document.getElementById("prCreateHint");
+      if (hint) hint.textContent = "";
+    }
+
+    async function ensurePrRefs() {
+      const sourceSel = document.getElementById("prSource");
+      const targetSel = document.getElementById("prTarget");
+      if (!sourceSel || !targetSel) return;
+      if (sourceSel.options.length && targetSel.options.length) return;
+      const branches = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/branches`);
+      const list = Array.isArray(branches) ? branches : [];
+      const defaultBranch = document.getElementById("branchSelect").value || list[0] || "master";
+      const opts = (selected) => ['<option value="">(select)</option>'].concat(list.map(b => `<option value="${esc(b)}" ${b === selected ? "selected" : ""}>${esc(b)}</option>`)).join("");
+      targetSel.innerHTML = opts(defaultBranch);
+      const sourceDefault = list.find(b => b !== defaultBranch) || "";
+      sourceSel.innerHTML = opts(sourceDefault);
+      document.getElementById("prCreateHint").textContent = list.length < 2 ? "Need at least 2 branches to open a PR." : "";
+    }
+
+    async function loadPullRequests(force = false) {
+      if (pullsLoaded && !force) return;
+      const list = document.getElementById("prList");
+      list.innerHTML = '<div class="meta">Loading pull requests...</div>';
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/pulls?state=all`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        pullsCache = await res.json();
+        pullsLoaded = true;
+        updatePrCount();
+        renderPrList();
+      } catch (err) {
+        list.innerHTML = `<div class="meta">Could not load pull requests: ${esc(err.message)}</div>`;
+      }
+    }
+
+    async function openPrCreate() {
+      closePrDetail();
+      await ensurePrRefs().catch(() => {});
+      document.getElementById("prCreate").classList.add("open");
+      document.getElementById("prTitle").focus();
+    }
+
+    async function createPullRequest() {
+      const title = document.getElementById("prTitle").value.trim();
+      const body = document.getElementById("prBody").value.trim();
+      const sourceBranch = document.getElementById("prSource").value;
+      const targetBranch = document.getElementById("prTarget").value;
+      if (!title) { alert("Pull request title is required."); document.getElementById("prTitle").focus(); return; }
+      if (!sourceBranch || !targetBranch) { alert("Source and target branches are required."); return; }
+      if (sourceBranch === targetBranch) { alert("Source and target branches must differ."); return; }
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/pulls`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title, body, sourceBranch, targetBranch })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        pullsCache.unshift(data);
+        setPrFilter("open");
+        updatePrCount();
+        renderPrList();
+        closePrCreate();
+        openPrDetail(data.id);
+      } catch (err) {
+        alert(`Could not create pull request: ${err.message}`);
+      }
+    }
+
+    async function updatePullRequestState(prId, state) {
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/pulls/${prId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const idx = pullsCache.findIndex(p => p.id === data.id);
+        if (idx >= 0) pullsCache[idx] = data;
+        updatePrCount();
+        renderPrList();
+        openPrDetail(data.id);
+      } catch (err) {
+        alert(`Could not update pull request: ${err.message}`);
+      }
+    }
+
+    async function addPrComment(prId) {
+      const bodyEl = document.getElementById("prCommentBody");
+      const body = bodyEl.value.trim();
+      if (!body) { alert("Comment body is required."); bodyEl.focus(); return; }
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/pulls/${prId}/comments`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ body })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const pr = pullsCache.find(p => p.id === prId);
+        if (pr) { pr.comments = pr.comments || []; pr.comments.push(data); pr.updatedAt = data.createdAt; }
+        openPrDetail(prId);
+      } catch (err) {
+        alert(`Could not add comment: ${err.message}`);
+      }
+    }
+
+    async function mergePullRequest(prId) {
+      if (!isGod) { alert("God mode required to merge (?god=true)."); return; }
+      const pr = pullsCache.find(p => p.id === prId);
+      if (!pr) return;
+      const del = document.getElementById("prDeleteSource")?.checked ?? true;
+      if (!confirm(`Merge PR #${prId} '${pr.sourceBranch}' into '${pr.targetBranch}'${del ? " and delete source branch" : ""}?`)) return;
+      try {
+        const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/pulls/${prId}/merge?god=true`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deleteSourceBranch: del })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const merged = data.pullRequest || data;
+        const idx = pullsCache.findIndex(p => p.id === prId);
+        if (idx >= 0) pullsCache[idx] = merged;
+        updatePrCount();
+        renderPrList();
+        openPrDetail(prId);
+        commitsLoaded = false; tagsLoaded = false;
+        await loadBranches(merged.targetBranch || pr.targetBranch);
+        await openTree("");
+        if (activeTab === "commits") await loadCommits(true);
+        alert(`Merged PR #${prId}. Commit: ${shortSha(merged.mergedCommitSha || data.commit || "")}`);
+      } catch (err) {
+        alert(`Merge failed: ${err.message}`);
+      }
+    }
+
+    async function runPrCompare(prId, previewOnly) {
+      const pr = pullsCache.find(p => p.id === prId);
+      const out = document.getElementById("prCompareResult");
+      const diff = document.getElementById("prCompareDiff");
+      const base = document.getElementById("prCompareBase")?.value || pr?.targetBranch || "";
+      const head = document.getElementById("prCompareHead")?.value || pr?.sourceBranch || "";
+      if (!out || !diff) return;
+      out.textContent = previewOnly ? "Running merge preview..." : "Comparing...";
+      diff.hidden = true; diff.textContent = "";
+      try {
+        if (previewOnly) {
+          if (!base || !head) { out.textContent = "Select both base and head branches."; return; }
+          if (base === head) { out.textContent = "Base and head are the same branch."; return; }
+          const data = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/merge-preview`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ owner, name: repoName, sourceBranch: head, targetBranch: base, defaultBranch: head })
+          });
+          const src = data.sourceBranch ?? data.source ?? head;
+          const tgt = data.targetBranch ?? data.target ?? base;
+          const tree = data.resultTree ?? data.tree ?? "";
+          out.textContent = `Preview OK: merging '${src}' into '${tgt}' produces tree ${shortSha(tree) || "(none)"}. No conflicts reported by merge-tree.`;
+          return;
+        }
+
+        if (!base || !head) { out.textContent = "Select both base and head branches."; return; }
+        const data = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/compare?base=${encodeURIComponent(base)}&head=${encodeURIComponent(head)}`);
+        const stat = (data.stat || "").trim();
+        const body = (data.diff || "").trim();
+        const b = data.base ?? base;
+        const h = data.head ?? head;
+        out.textContent = stat ? `Compare ${b}..${h}:` : `No diff (or empty/unborn range) for ${b}..${h}.`;
+        diff.hidden = !stat && !body;
+        diff.textContent = (stat ? stat + "\n\n" : "") + body;
+      } catch (err) {
+        out.textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function openPrDetail(prId) {
+      const pr = pullsCache.find(p => p.id === prId);
+      if (!pr) return;
+      closePrCreate();
+      const detail = document.getElementById("prDetail");
+      const comments = pr.comments || [];
+      const commentHtml = comments.length ? comments.map(c => `
+            <article class="comment-card">
+              <div class="meta">${esc(c.author || "mo")} commented ${esc(formatDate(c.createdAt))}</div>
+              <div class="comment-body">${esc(c.body)}</div>
+            </article>`).join("") : '<div class="meta">No comments yet.</div>';
+      const state = String(pr.state || "open").toLowerCase();
+      const canMerge = state === "open";
+      const canClose = state === "open";
+      const canReopen = state === "closed";
+      detail.innerHTML = `
+        <div class="panel-toolbar">
+          <button type="button" id="prBackBtn">Back to list</button>
+          <span class="issue-state ${esc(state)}">${esc(prStateLabel(state))}</span>
+          <span class="meta">#${pr.id} opened by ${esc(pr.author || "mo")} ${esc(formatDate(pr.createdAt))}</span>
+        </div>
+        <div class="issue-detail-title">${esc(pr.title)}</div>
+        <div class="pr-meta-line">
+          <span class="pr-branch">${esc(pr.sourceBranch || "?")}</span>
+          <span class="meta">-&gt;</span>
+          <span class="pr-branch">${esc(pr.targetBranch || "?")}</span>
+          ${pr.sourceSha ? `<span class="meta">source ${esc(shortSha(pr.sourceSha))}</span>` : ""}
+          ${pr.mergedCommitSha ? `<span class="meta">merged ${esc(shortSha(pr.mergedCommitSha))}</span>` : ""}
+        </div>
+        <div class="issue-body">${esc(pr.body || "(No description provided.)")}</div>
+        <div class="pr-actions">
+          ${canClose ? `<button type="button" id="prCloseBtn" class="danger-btn">Close pull request</button>` : ""}
+          ${canReopen ? `<button type="button" id="prReopenBtn">Reopen pull request</button>` : ""}
+        </div>
+
+        <div class="pr-merge-box">
+          <div class="panel-toolbar wrap">
+            <strong>Compare / Merge</strong>
+            <span class="meta">Diff refs, preview merge, then merge (god mode).</span>
+          </div>
+          <div class="panel-toolbar wrap">
+            <label class="meta">Base <select id="prCompareBase"></select></label>
+            <label class="meta">Head <select id="prCompareHead"></select></label>
+            <button type="button" id="prCompareBtn">Compare</button>
+            <button type="button" id="prMergePreviewBtn">Preview merge</button>
+            ${canMerge ? `<label class="meta" style="display:inline-flex;align-items:center;gap:0.35rem;"><input type="checkbox" id="prDeleteSource" checked /> delete source branch</label>` : ""}
+            ${canMerge ? `<button type="button" class="primary" id="prMergeBtn" ${isGod ? "" : "disabled title='God mode required'"}>Merge (god)</button>` : ""}
+          </div>
+          ${!isGod && canMerge ? '<div class="meta" style="margin-top:0.25rem;">Merge requires god mode (<code>?god=true</code>).</div>' : ""}
+          <div id="prCompareResult" class="meta">Select branches and compare.</div>
+          <pre id="prCompareDiff" class="git-diff tool-pre" hidden></pre>
+        </div>
+
+        <div class="comment-list">${commentHtml}</div>
+        <div class="issue-comment-form">
+          <label class="field-label" for="prCommentBody">Add a comment</label>
+          <textarea id="prCommentBody" rows="5" maxlength="100000" placeholder="Leave a comment"></textarea>
+          <div class="bar">
+            <button type="button" class="primary" id="prCommentSubmitBtn">Comment</button>
+          </div>
+        </div>
+      `;
+      detail.hidden = false;
+      document.getElementById("prList").hidden = true;
+      document.getElementById("prBackBtn").addEventListener("click", () => { closePrDetail(); renderPrList(); });
+
+      // Wire compare/merge tool (moved into PR detail)
+      const baseSel = document.getElementById("prCompareBase");
+      const headSel = document.getElementById("prCompareHead");
+      const branches = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/branches`).catch(() => []);
+      const list = Array.isArray(branches) ? branches : [];
+      const opts = (selected) => list.map(b => `<option value="${esc(b)}" ${b === selected ? "selected" : ""}>${esc(b)}</option>`).join("") || `<option value="${esc(selected || "")}">${esc(selected || "(none)")}</option>`;
+      baseSel.innerHTML = opts(pr.targetBranch || list[0] || "");
+      headSel.innerHTML = opts(pr.sourceBranch || list.find(b => b !== pr.targetBranch) || "");
+      document.getElementById("prCompareBtn").addEventListener("click", () => runPrCompare(prId, false));
+      document.getElementById("prMergePreviewBtn").addEventListener("click", () => runPrCompare(prId, true));
+
+      document.getElementById("prCommentSubmitBtn").addEventListener("click", () => addPrComment(prId));
+      const mergeBtn = document.getElementById("prMergeBtn");
+      if (mergeBtn) mergeBtn.addEventListener("click", () => mergePullRequest(prId));
+      const closeBtn = document.getElementById("prCloseBtn");
+      if (closeBtn) closeBtn.addEventListener("click", () => updatePullRequestState(prId, "closed"));
+      const reopenBtn = document.getElementById("prReopenBtn");
+      if (reopenBtn) reopenBtn.addEventListener("click", () => updatePullRequestState(prId, "open"));
     }
 
     function renderIssueCard(issue) {
@@ -1002,8 +1304,20 @@
       document.getElementById("fileHistoryList").innerHTML = "";
       document.getElementById("fileHistorySummary").textContent = "File history";
       const toggle = document.getElementById("fileHistoryToggle");
-      toggle.hidden = false;
+      toggle.hidden = true;
       toggle.textContent = "History";
+      resetFileBlamePanel();
+    }
+
+    let fileBlameToken = 0;
+    function resetFileBlamePanel() {
+      fileBlameToken++;
+      document.getElementById("fileBlame").hidden = true;
+      document.getElementById("fileBlameList").innerHTML = "";
+      document.getElementById("fileBlameSummary").textContent = "Blame";
+      const btn = document.getElementById("fileBlameToggle");
+      btn.hidden = true;
+      btn.textContent = "Blame";
     }
 
     function toggleFileHistory() {
@@ -1050,7 +1364,8 @@
 
         const detail = await res.json();
         if (section.dataset.sha !== sha) return;
-        section.innerHTML = `<pre class="commit-show-output">${esc(detail.output || "")}</pre>`;
+        const trunc = detail.truncated ? `<div class="meta trunc-note">Output truncated (size limit).</div>` : "";
+        section.innerHTML = `${trunc}<pre class="commit-show-output">${esc(detail.output || "")}</pre>`;
       } catch (err) {
         if (section.dataset.sha !== sha) return;
         section.innerHTML = `<div class="meta">Could not load commit ${esc(btn.dataset.short || "")}: ${esc(err.message)}</div>`;
@@ -1088,20 +1403,32 @@
       const p = encodeURIComponent(filePath);
       const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/blob?ref=${ref}&path=${p}`);
 
+      resetFileHistoryPanel();
+
       if (res.ok) {
         const blob = await res.json();
         currentFilePath = blob.path;
-        currentFileContent = blob.content;
-        document.getElementById("fileHeader").textContent = `${blob.path} (${blob.reference})`;
+        currentFileContent = blob.content || "";
+        const truncated = typeof blob.content === "string" && blob.content.includes("[output truncated]");
+        document.getElementById("fileHeader").textContent = `${blob.path} (${blob.reference})${truncated ? " [truncated]" : ""}`;
         renderHighlightedFile();
+        document.getElementById("fileHistoryToggle").hidden = false;
+        document.getElementById("fileBlameToggle").hidden = !!blob.isBinary;
       } else {
         currentFilePath = filePath;
         currentFileContent = "";
         document.getElementById("fileHeader").textContent = `${filePath} (not found on this branch)`;
         document.getElementById("code").textContent = "";
+        document.getElementById("fileHistoryToggle").hidden = true;
+        document.getElementById("fileBlameToggle").hidden = true;
       }
+    }
 
-      resetFileHistoryPanel();
+    async function apiJson(url, options) {
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
     }
 
     async function pullBtnHandler() {
@@ -1110,36 +1437,37 @@
 
     async function mergeRepo(ownerName, name) {
       const selectedBranch = document.getElementById("branchSelect").value;
-      if (!selectedBranch || selectedBranch.toLowerCase() === "master") {
-        alert("Cannot merge master into master.");
+      const target = "master";
+      if (!selectedBranch || selectedBranch.toLowerCase() === target) {
+        alert("Cannot merge master into master. Select a feature branch first.");
         return;
       }
-
-      if (!confirm(`Merge '${selectedBranch}' into master and delete the source branch?`)) return;
+      if (!confirm(`Merge '${selectedBranch}' into '${target}' and delete the source branch?`)) return;
 
       try {
-        const payload = {
-          owner: ownerName.trim(),
-          name: name.trim(),
-          defaultBranch: selectedBranch,
-          description: "merge request"
-        };
-        const res = await fetch("/api/merge", {
+        const data = await apiJson(`/api/merge?god=true`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ owner: ownerName.trim(), name: name.trim(), sourceBranch: selectedBranch, targetBranch: target, deleteSourceBranch: true })
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-
-        alert(`Merged '${selectedBranch}' into master: ${data}`);
-        await loadBranches("master");
+        alert(`Merged '${selectedBranch}' into '${target}': ${data.commit || "ok"}`);
+        await loadBranches(target);
         commitsLoaded = false;
+        tagsLoaded = false;
         await openTree("");
         if (activeTab === "commits") await loadCommits(true);
       } catch (err) {
         alert(`Merge failed: ${err.message}`);
       }
+    }
+
+    function fillBranchSelect(id, options, preferred, includeAll = false, allLabel = "All branches") {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const prev = preferred ?? el.value;
+      const all = includeAll ? [`<option value="">${esc(allLabel)}</option>`] : [];
+      el.innerHTML = all.concat(options.map((b) => `<option value="${esc(b)}">${esc(b)}</option>`)).join("");
+      if (prev && Array.from(el.options).some(o => o.value === prev)) el.value = prev;
     }
 
     async function loadBranches(preferredBranch) {
@@ -1159,24 +1487,28 @@
       else if (options.includes("master")) select.value = "master";
       else if (options.includes(initialBranch)) select.value = initialBranch;
 
+      const current = select.value;
+      fillBranchSelect("commitRef", options, document.getElementById("commitRef")?.value || "", true, "All branches");
+      fillBranchSelect("searchRef", options, document.getElementById("searchRef")?.value || current, false);
       return options;
     }
 
+    async function ensureSearchRefs() { if (!document.getElementById("searchRef")?.options.length) await loadBranches(); }
+    async function ensureToolRefs() { /* no-op: compare/merge moved into Pull requests */ }
+
     async function init() {
-      applyTheme(getSavedTheme());
+      initTheme();
       initSplitter();
       initTabs();
 
       if (!owner || !repoName) {
         document.getElementById("repoHeading").textContent = "[Missing repository parameters]";
-        document.getElementById("repoPath").textContent = `${new Date().toISOString()}`;
         setActiveTab("code", false);
         return;
       }
 
       document.title = `${owner}/${repoName} - LocalGitHub`;
       document.getElementById("repoHeading").textContent = `[${owner}/${repoName}]`;
-      document.getElementById("repoPath").textContent = "[Repository Path]";
       document.getElementById("cloneUrlDisplay").innerHTML = `<code>git clone ${esc(cloneUrl)}</code>`;
 
       await loadBranches(initialBranch);
@@ -1185,6 +1517,12 @@
       const requestedTab = TAB_NAMES.includes(params.get("tab")) ? params.get("tab") : "code";
       setActiveTab(requestedTab, false);
       if (requestedTab !== "issues") loadIssues();
+      if (requestedTab !== "pulls") loadPullRequests().catch(() => {});
+
+      document.getElementById("tagCreateBox").style.display = isGod ? "block" : "none";
+      const oldMergeBtn = document.getElementById("mergeRunBtn");
+      if (oldMergeBtn) oldMergeBtn.style.display = isGod ? "" : "none";
+      document.getElementById("pullBtn").style.display = isGod ? "block" : "none";
     }
 
     document.getElementById("backBtn").addEventListener("click", () => {
@@ -1192,7 +1530,6 @@
     });
     document.getElementById("cloneBtn").addEventListener("click", copyCloneCommand);
     document.getElementById("pullBtn").addEventListener("click", pullBtnHandler);
-    document.getElementById("themeBtn").addEventListener("click", toggleTheme);
     document.getElementById("branchSelect").addEventListener("change", () => openTree(""));
     document.getElementById("langSelect").addEventListener("change", renderHighlightedFile);
 
@@ -1211,13 +1548,228 @@
       }
     });
 
+
+    async function loadBlame() {
+      if (!currentFilePath) return;
+      const ref = document.getElementById("branchSelect").value;
+      const panel = document.getElementById("fileBlame");
+      const list = document.getElementById("fileBlameList");
+      const summary = document.getElementById("fileBlameSummary");
+      const token = ++fileBlameToken;
+      panel.hidden = false;
+      list.innerHTML = '<div class="meta">Loading blame...</div>';
+      try {
+        const data = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/blame?path=${encodeURIComponent(currentFilePath)}&ref=${encodeURIComponent(ref)}`);
+        if (token !== fileBlameToken) return;
+        const lines = Array.isArray(data) ? data : [];
+        summary.textContent = `Blame (${lines.length} lines) - ${currentFilePath}`;
+        if (!lines.length) { list.innerHTML = '<div class="meta">No blame output.</div>'; return; }
+        const shown = lines.slice(0, 400);
+        const note = lines.length > shown.length ? `<div class="meta trunc-note">Showing first ${shown.length} of ${lines.length} lines.</div>` : "";
+        list.innerHTML = note + shown.map((l) => `
+          <div class="blame-row">
+            <button type="button" class="blame-sha" data-sha="${esc(l.commit || "")}" title="Open commit">${esc(shortSha(l.commit || ""))}</button>
+            <span class="meta blame-meta">${esc(l.author || "")}</span>
+            <span class="blame-line-no">${l.lineNumber ?? ""}</span>
+            <code class="blame-code">${esc(l.content || "")}</code>
+          </div>`).join("");
+      } catch (err) {
+        if (token !== fileBlameToken) return;
+        summary.textContent = "Blame";
+        list.innerHTML = `<div class="meta">Could not load blame: ${esc(err.message)}</div>`;
+      }
+    }
+
+    function toggleBlame() {
+      const panel = document.getElementById("fileBlame");
+      const btn = document.getElementById("fileBlameToggle");
+      if (panel.hidden) { btn.textContent = "Hide blame"; loadBlame(); }
+      else { panel.hidden = true; btn.textContent = "Blame"; }
+    }
+
+    async function runSearch() {
+      const q = document.getElementById("searchQuery").value.trim();
+      const mode = document.getElementById("searchMode").value;
+      const ref = document.getElementById("searchRef").value;
+      const max = Math.max(1, Math.min(1000, Number(document.getElementById("searchMax").value || 200)));
+      const box = document.getElementById("searchResults");
+      if (!q) { box.innerHTML = '<div class="meta">Enter a search query.</div>'; return; }
+      box.innerHTML = '<div class="meta">Searching...</div>';
+      try {
+        const qs = new URLSearchParams({ q, max: String(max) });
+        if (ref) qs.set("ref", ref);
+        const endpoint = mode === "history" ? "pickaxe" : "search";
+        const data = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/${endpoint}?${qs.toString()}`);
+        const items = Array.isArray(data) ? data : [];
+        if (!items.length) { box.innerHTML = '<div class="meta">No results.</div>'; return; }
+        if (mode === "history") {
+          box.innerHTML = items.map((h) => `
+            <article class="commit-row search-hit">
+              <div class="commit-main">
+                <div class="commit-subject">${esc(h.subject || "(no subject)")}</div>
+                <div class="meta">${esc(h.author || "unknown")} - ${esc(formatCommitDate(h.date))}</div>
+              </div>
+              <button type="button" class="commit-sha" data-sha="${esc(h.sha || "")}" data-short="${esc(h.shortSha || shortSha(h.sha))}" aria-expanded="false" title="Show commit">${esc(h.shortSha || shortSha(h.sha))}</button>
+            </article>`).join("") + (items.length >= max ? `<div class="meta">Showing first ${items.length} results.</div>` : "");
+        } else {
+          box.innerHTML = items.map((h) => `
+            <button type="button" class="search-hit-row" data-path="${esc(h.path || "")}">
+              <span class="search-hit-path">${esc(h.path || "")}:${h.lineNumber ?? ""}</span>
+              <code class="search-hit-text">${esc(h.text || "")}</code>
+            </button>`).join("") + (items.length >= max ? `<div class="meta">Showing first ${items.length} results.</div>` : "");
+        }
+      } catch (err) {
+        box.innerHTML = `<div class="meta">Search failed: ${esc(err.message)}</div>`;
+      }
+    }
+
+    async function loadTags(force = false) {
+      if (tagsLoaded && !force) return;
+      const list = document.getElementById("tagList");
+      list.innerHTML = '<div class="meta">Loading tags...</div>';
+      try {
+        const tags = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/tags`);
+        tagsLoaded = true;
+        const items = Array.isArray(tags) ? tags : [];
+        document.getElementById("tagSummary").textContent = `${items.length} tag${items.length === 1 ? "" : "s"}`;
+        if (!items.length) { list.innerHTML = '<div class="meta">No tags yet.</div>'; return; }
+        list.innerHTML = items.map((t) => `
+          <article class="commit-row">
+            <div class="commit-main">
+              <div class="commit-subject">${esc(t.name || "")}</div>
+              <div class="meta">${esc(t.targetSha ? shortSha(t.targetSha) : "")}${t.date ? " - " + esc(formatCommitDate(t.date)) : ""}${t.subject ? " - " + esc(t.subject) : ""}</div>
+            </div>
+            <a class="commit-sha" href="/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/archive?ref=${encodeURIComponent(t.name || "")}" title="Download zip">zip</a>
+          </article>`).join("");
+      } catch (err) {
+        tagsLoaded = false;
+        list.innerHTML = `<div class="meta">Could not load tags: ${esc(err.message)}</div>`;
+      }
+    }
+
+    async function createTag() {
+      if (!isGod) { alert("God mode required to create tags (?god=true)."); return; }
+      const name = document.getElementById("tagName").value.trim();
+      const ref = document.getElementById("tagRef").value.trim();
+      const message = document.getElementById("tagMessage").value.trim();
+      if (!name) { alert("Tag name is required."); return; }
+      if (!ref) { alert("Commit hash is required to create a tag."); return; }
+      if (!/^[0-9a-fA-F]{7,40}$/.test(ref)) { alert("Commit hash must be a valid SHA (7-40 hex characters)."); return; }
+      const btn = document.getElementById("createTagBtn");
+      btn.disabled = true;
+      try {
+        await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/tags?god=true`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, ref, message: message || null })
+        });
+        document.getElementById("tagName").value = "";
+        document.getElementById("tagMessage").value = "";
+        tagsLoaded = false;
+        await loadTags(true);
+        alert(`Tag '${name}' created on ${ref}.`);
+      } catch (err) {
+        alert(`Could not create tag: ${err.message}`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // Compare/Merge tool was moved into the Pull requests detail view.
+
+    async function runHealth(withFsck) {
+      const out = document.getElementById("healthResult");
+      out.textContent = withFsck ? "Running fsck/connectivity check..." : "Loading health...";
+      try {
+        const h = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/health?fsck=${withFsck ? "true" : "false"}`);
+        out.textContent = [
+          `bare: ${h.isBare}`,
+          `head: ${h.head || "(none)"}`,
+          `loose objects: ${h.looseObjects} (${h.looseObjectsSize})`,
+          `pack files: ${h.packFiles} (size-pack ${h.packSize})`,
+          `fsck: ${h.fsckOk === null ? "(not run)" : (h.fsckOk ? "ok" : "issues")}`,
+          h.fsckOutput ? `\n${h.fsckOutput}` : ""
+        ].filter(Boolean).join("\n");
+      } catch (err) { out.textContent = `Health check failed: ${err.message}`; }
+    }
+
     document.getElementById("refreshCommitsBtn").addEventListener("click", () => loadCommits(true));
+    document.getElementById("commitRef").addEventListener("change", () => loadCommits(true));
 
     document.getElementById("fileHistoryToggle").addEventListener("click", toggleFileHistory);
     document.getElementById("fileHistoryClose").addEventListener("click", () => {
       document.getElementById("fileHistory").hidden = true;
       document.getElementById("fileHistoryToggle").textContent = "History";
     });
+    document.getElementById("fileBlameToggle").addEventListener("click", toggleBlame);
+    document.getElementById("fileBlameClose").addEventListener("click", () => { document.getElementById("fileBlame").hidden = true; document.getElementById("fileBlameToggle").textContent = "Blame"; });
+
+    document.getElementById("searchBtn").addEventListener("click", runSearch);
+    document.getElementById("searchQuery").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); runSearch(); } });
+    document.getElementById("searchResults").addEventListener("click", async (e) => {
+      const pathBtn = e.target.closest(".search-hit-row");
+      if (pathBtn) { await openFileFromCommit(pathBtn.dataset.path || ""); return; }
+      const shaBtn = e.target.closest(".commit-sha");
+      if (shaBtn) { await toggleCommitShow(shaBtn); }
+    });
+
+    document.getElementById("fileBlameList").addEventListener("click", async (e) => {
+      const shaBtn = e.target.closest(".blame-sha");
+      if (!shaBtn) return;
+      const sha = shaBtn.dataset.sha || "";
+      if (!sha) return;
+      // open commit detail in commits tab by loading and showing it
+      setActiveTab("commits");
+      await loadCommits(true);
+      // find existing commit row or just show detail inline via alert-like panel
+      const row = Array.from(document.querySelectorAll('#commitList .commit-sha')).find(b => b.dataset.sha === sha);
+      if (row) { row.scrollIntoView({behavior:'smooth', block:'center'}); await toggleCommitShow(row); }
+      else {
+        // fetch and show ad-hoc
+        const list = document.getElementById("commitList");
+        const wrap = document.createElement('div');
+        wrap.className = 'meta';
+        wrap.textContent = 'Loading selected commit...';
+        list.prepend(wrap);
+        try {
+          const detail = await apiJson(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/commits/${encodeURIComponent(sha)}`);
+          const when = formatCommitDate(detail.date);
+          const meta = [detail.author || "unknown", when].filter(Boolean).join(" - ");
+          const statFiles = Array.isArray(detail.files) ? detail.files : [];
+          wrap.innerHTML = `
+            <article class="commit-row">
+              <div class="commit-main">
+                <div class="commit-subject">${esc(detail.subject || "(no subject)")}</div>
+                <div class="meta">${esc(meta)}</div>
+                <section class="commit-show">
+                  <div class="commit-detail">
+                    <div class="commit-detail-head">
+                      <div class="meta">${esc(detail.sha || sha)}</div>
+                    </div>
+                    <div class="commit-detail-grid">
+                      <div class="commit-detail-label">Message</div>
+                      <pre class="commit-detail-value">${esc((detail.body || detail.subject || "").trim())}</pre>
+                      <div class="commit-detail-label">Files</div>
+                      <div class="commit-detail-files">${statFiles.length ? statFiles.map(f => `<div class="meta">${esc(f.status || "")} ${esc(f.path || "")}</div>`).join("") : '<div class="meta">(no file stats)</div>'}</div>
+                    </div>
+                  </div>
+                  <pre class="commit-show-output">${esc(detail.show || "(no output)")}</pre>
+                </section>
+              </div>
+            </article>`;
+        } catch (err) { wrap.textContent = `Could not load commit: ${err.message}`; }
+      }
+    });
+
+    document.getElementById("refreshTagsBtn").addEventListener("click", () => { tagsLoaded = false; loadTags(true); });
+    document.getElementById("createTagBtn").addEventListener("click", createTag);
+    document.getElementById("downloadZipBtn").addEventListener("click", () => {
+      const ref = document.getElementById("branchSelect").value || "master";
+      window.location.href = `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/archive?ref=${encodeURIComponent(ref)}`;
+    });
+
+    // compare/merge handlers moved to PR detail
+    document.getElementById("healthBtn").addEventListener("click", () => runHealth(false));
+    document.getElementById("healthFsckBtn").addEventListener("click", () => runHealth(true));
 
     document.getElementById("commitList").addEventListener("click", async (e) => {
       const pathBtn = e.target.closest(".commit-stat-path");
@@ -1242,6 +1794,22 @@
       closeIssueDetail();
       setIssueFilter(btn.dataset.state);
       renderIssueList();
+    });
+
+    document.getElementById("newPrBtn").addEventListener("click", openPrCreate);
+    document.getElementById("prCancelBtn").addEventListener("click", closePrCreate);
+    document.getElementById("prSubmitBtn").addEventListener("click", createPullRequest);
+    document.getElementById("prFilter").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-state]");
+      if (!btn) return;
+      closePrDetail();
+      setPrFilter(btn.dataset.state);
+      renderPrList();
+    });
+    document.getElementById("prList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".pr-view-btn") || e.target.closest(".issue-card[data-pr-id]");
+      if (!btn) return;
+      openPrDetail(Number(btn.dataset.id || btn.dataset.prId));
     });
 
     document.getElementById("issueList").addEventListener("click", (e) => {
