@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Repository Browser - LocalGitHub</title>
+  <title>Repository Browser - CodeBank</title>
   <link rel="stylesheet" href="style.css">
 </head>
 
@@ -31,8 +31,9 @@
     </div>
 
     <div class="bar">
-      <label for="branchSelect" class="meta" >Branch:</label>
-      <select style="min-width:500px;" id="branchSelect"></select>
+    <!--
+      <label for="branchSelect" class="meta" >Current Branch:</label>
+      <select style="min-width:500px;" id="branchSelect"></select> -->
 
       <span id="cloneUrlDisplay" style="display:none;" class="meta">Create Pull Request</span>
       <!--button type="button" style="margin-left:50px;" class="primary" id="backBtn">← All Repositories</button-->
@@ -42,14 +43,14 @@
       <button type="button" style="display: none;" id="cloneBtn">Pull Request</button>
       <button type="button" style="display: block;" id="pullBtn">Merge</button>
       <!--button type="button" id="themeBtn">Dark Theme</button-->
+      <button type="button" class="search" id="backBtn">← All Repositories</button>
     </div>
   </header>
 
-  <main class="container no-width">
-    <div class="repo-topbar">
-      <button type="button" class="search" id="backBtn">← All Repositories</button>
+  <main class="container">
+    <!--div class="repo-topbar">      
       <span id="breadcrumb" class="meta"></span>
-    </div>
+    </div-->
 
     <nav class="tabs" role="tablist" aria-label="Repository sections">
       <button type="button" class="tab active" id="tab-code" data-tab="code" role="tab" aria-selected="true" aria-controls="panel-code">Code</button>
@@ -63,6 +64,13 @@
     </nav>
 
     <section class="tab-panel active" id="panel-code" role="tabpanel" aria-labelledby="tab-code">
+
+        <div class="repo-topbar">
+        <label for="branchSelect" class="meta" >Branch</label>
+        <select style="min-width:100px;" id="branchSelect"></select>        
+          <span id="breadcrumb" class="meta"></span>
+        </div>
+      
       <div class="split-layout" id="splitLayout">
         <div class="tree-panel" id="treePanel"></div>
         <div class="splitter" id="splitter" title="Drag to resize panels"></div>
@@ -105,9 +113,9 @@
 
     <section class="tab-panel" id="panel-commits" role="tabpanel" aria-labelledby="tab-commits" hidden>
       <div class="panel-toolbar wrap">
-        <h2 class="section-title">Commits</h2>
+        <!--<h2 class="section-title">Commits</h2>-->
         <div class="panel-toolbar-actions commit-toolbar">
-          <label class="inline-label" for="commitRef">Ref</label>
+          <label class="inline-label" for="commitRef">Branch</label>
           <select id="commitRef"><option value="">All branches</option></select>
           <span class="meta" id="commitSummary">No commits loaded</span>
           <button type="button" id="refreshCommitsBtn">Refresh</button>
@@ -1220,12 +1228,13 @@
       const res = await fetch(`/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoName)}/tree?ref=${ref}&path=${p}`);
       const entries = res.ok ? await res.json() : [];
 
+      var crumbStyle = "cursor:pointer;text-decoration:underline;";  
       const parts = subPath ? subPath.split("/") : [];
-      let crumbs = `<button class="crumb-link" data-path="" style="cursor:pointer;text-decoration:underline;">root</button>`;
+      let crumbs = `<button class="crumb-link" data-path="" style="${crumbStyle}">root</button>`;
       let acc = "";
       for (const part of parts) {
         acc = acc ? `${acc}/${part}` : part;
-        crumbs += ` / <button class="crumb-link" data-path="${esc(acc)}" style="cursor:pointer;text-decoration:underline;">${esc(part)}</button>`;
+        crumbs += ` / <button class="crumb-link" data-path="${esc(acc)}" style="${crumbStyle}">${esc(part)}</button>`;
       }
       document.getElementById("breadcrumb").innerHTML = crumbs;
 
@@ -1507,7 +1516,7 @@
         return;
       }
 
-      document.title = `${owner}/${repoName} - LocalGitHub`;
+      document.title = `CodeBank [${repoName}]`;
       document.getElementById("repoHeading").textContent = `[${owner}/${repoName}]`;
       document.getElementById("cloneUrlDisplay").innerHTML = `<code>git clone ${esc(cloneUrl)}</code>`;
 
