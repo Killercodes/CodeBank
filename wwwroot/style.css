@@ -776,7 +776,7 @@
 
     .file-history {
       flex-shrink: 0;
-      max-height: 40vh;
+      /*max-height: 40vh;*/
       overflow: auto;
       margin-top: 0.7rem;
       padding-top: 0.6rem;
@@ -829,7 +829,7 @@
       line-height: 1.45;
       white-space: pre;
       overflow-x: auto;
-      max-height: 320px;
+      /*max-height: 320px;*/
       overflow-y: auto;
     }
 
